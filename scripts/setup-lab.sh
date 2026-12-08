@@ -31,6 +31,7 @@ eval set -- "$TEMP"
 . ./lab-tools/letsencrypt.sh
 . ./lab-tools/networks.sh
 . ./lab-tools/nginx.sh
+. ./lab-tools/php-security.sh
 . ./lab-tools/passwords.sh
 . ./lab-tools/routers.sh
 . ./lab-tools/studentauth.sh
@@ -142,7 +143,15 @@ main () {
     case "$ACTION" in
         STOP ) stop_all;;
         START ) start_all;;
-        DEPLOY ) wipe; deploy;;
+        DEPLOY )
+            if ! validate_secure_php_packages; then
+                systemctl stop "$PHP_FPM_SERVICE" >/dev/null 2>&1 || true
+                echo "ERROR: the installed PHP runtime does not meet the minimum secure version; PHP-FPM was stopped." >&2
+                exit 1
+            fi
+            wipe
+            deploy
+            ;;
         WIPE ) wipe;;
         * ) echo "unknown action: "$ACTION""; usage; exit 5;;
     esac
@@ -463,6 +472,14 @@ deploy () {
     touch /root/.ssh/known_hosts
 
     start_nginx
+
+    if ! validate_php_web_security; then
+        systemctl stop "$PHP_FPM_SERVICE" || true
+        stop_nginx
+        echo "ERROR: PHP/nginx security validation failed; web services were stopped." >&2
+        exit 1
+    fi
+
     start_webssh
 
     configure_cron

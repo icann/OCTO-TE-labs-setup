@@ -4,6 +4,7 @@ set -exou
 
 # Load parameters from "deploy-parameters.cfg" file
 . ./deploy-parameters.cfg
+. ./lab-tools/php-security.sh
 
 # ---------------------------------------- DEFAULT CONFIGURATIONS SET UP -------------------------------------------
 
@@ -23,7 +24,9 @@ echo "Swap file size set to $SWAPsize"
 
 # Getting the actual MAC addr for the network interface of the instance
 # The same it should be in the actual /etc/netplan/50-cloud-init.yaml file
-apt-get -yq update
+trap 'resume_apt_background_updates' EXIT
+pause_apt_background_updates
+refresh_apt_metadata_strict
 apt-get -yq install net-tools
 instanceMACaddr="$(cat /etc/netplan/50-cloud-init.yaml | grep "macaddress:" | awk '{print $2}')"
 # Attempt another way of getting MAC addr if previous one fails
@@ -100,8 +103,8 @@ main() {
 
 init_lab_VM () {
     # Update & Upgrade system
-    apt-get -yq update
-    apt-get -yq --with-new-pkgs upgrade
+    refresh_apt_metadata_strict
+    apt-get -o DPkg::Lock::Timeout="$PHP_APT_LOCK_TIMEOUT_SECONDS" -yq --with-new-pkgs upgrade
 
     ## Instal some stuff we'll need
     apt-get -yq install zfsutils-linux git nano curl dnsutils net-tools traceroute wget tree bridge-utils openvswitch-switch-dpdk
@@ -125,8 +128,9 @@ init_lab_VM () {
     systemctl start wsshd
     systemctl status wsshd --no-pager
 
-    ## Install Web Server (NGINX)
-    apt-get -yq install nginx apache2-utils php-fpm
+    ## Install Web Server (NGINX) and the minimum secure PHP runtime
+    apt-get -o DPkg::Lock::Timeout="$PHP_APT_LOCK_TIMEOUT_SECONDS" -yq install nginx apache2-utils
+    install_secure_php_runtime
     systemctl stop nginx
     snap install --classic certbot
     ln -s /snap/bin/certbot /usr/bin/certbot
@@ -216,4 +220,6 @@ define_swap_space () {
     echo '/swapfile none swap sw 0 0' | tee -a /etc/fstab
 }
 
-main; 
+main
+resume_apt_background_updates
+trap - EXIT

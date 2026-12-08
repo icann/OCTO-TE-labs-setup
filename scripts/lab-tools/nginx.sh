@@ -29,13 +29,25 @@ gen_nginx_config () {
         # Adding group password to webssh
         htpasswd -b $nginxworkdir/etc/nginx/htpasswd/webssh grp$grp $passwd4grp
 
-        # Add grpX nginx "location" statement to a temporary file (grpX_locations.txt)
-        echo '  location /grp'$grp' {' >> $nginxworkdir/etc/nginx/sites-available/grpX_locations.txt
-        echo '    try_files $uri $uri/ =404;' >> $nginxworkdir/etc/nginx/sites-available/grpX_locations.txt
-        echo '    auth_basic "Restricted Content";' >> $nginxworkdir/etc/nginx/sites-available/grpX_locations.txt
-        echo '    auth_basic_user_file /etc/nginx/htpasswd/htpasswd_grp'$grp';' >> $nginxworkdir/etc/nginx/sites-available/grpX_locations.txt
-        echo '  }' >> $nginxworkdir/etc/nginx/sites-available/grpX_locations.txt
-        echo '' >> $nginxworkdir/etc/nginx/sites-available/grpX_locations.txt
+        # Add exact authenticated PHP and static group locations.
+        {
+            printf '    location = /grp%s/index.php {\n' "$grp"
+            printf '        auth_basic "Restricted Content";\n'
+            printf '        auth_basic_user_file /etc/nginx/htpasswd/htpasswd_grp%s;\n' "$grp"
+            printf '\n'
+            printf '        try_files $uri =404;\n'
+            printf '\n'
+            printf '        include fastcgi.conf;\n'
+            printf '        fastcgi_pass unix:/run/php/php-fpm.sock;\n'
+            printf '        fastcgi_buffers 16 16k;\n'
+            printf '        fastcgi_buffer_size 32k;\n'
+            printf '    }\n\n'
+            printf '    location /grp%s {\n' "$grp"
+            printf '        try_files $uri $uri/ =404;\n'
+            printf '        auth_basic "Restricted Content";\n'
+            printf '        auth_basic_user_file /etc/nginx/htpasswd/htpasswd_grp%s;\n' "$grp"
+            printf '    }\n\n'
+        } >> "$nginxworkdir/etc/nginx/sites-available/grpX_locations.txt"
     done
 
     # nginx configuration for default virtual-host --> [/etc/nginx/sites-enabled/default]
