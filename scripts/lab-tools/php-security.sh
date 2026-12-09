@@ -10,6 +10,9 @@ PHP_FPM_SOCKET="${PHP_FPM_SOCKET:-/run/php/php-fpm.sock}"
 PHP_APT_LOCK_TIMEOUT_SECONDS="${PHP_APT_LOCK_TIMEOUT_SECONDS:-300}"
 PHP_APT_UPDATE_TIMEOUT="${PHP_APT_UPDATE_TIMEOUT:-5m}"
 PHP_APT_INSTALL_TIMEOUT="${PHP_APT_INSTALL_TIMEOUT:-10m}"
+# Limits for local HTTP authorization checks; these are not fixed waits.
+PHP_HTTP_CONNECT_TIMEOUT_SECONDS="${PHP_HTTP_CONNECT_TIMEOUT_SECONDS:-3}"
+PHP_HTTP_MAX_TIME_SECONDS="${PHP_HTTP_MAX_TIME_SECONDS:-10}"
 
 PHP_RUNTIME_PACKAGES=(
     php8.3-cli
@@ -250,6 +253,39 @@ install_secure_php_runtime () {
     validate_secure_php_runtime
 }
 
+_validate_php_http_timeouts () {
+    local name
+    local value
+
+    for name in PHP_HTTP_CONNECT_TIMEOUT_SECONDS PHP_HTTP_MAX_TIME_SECONDS; do
+        value="${!name:-}"
+        if [[ ! "$value" =~ ^[1-9][0-9]?$ ]] || [ "$value" -gt 60 ]; then
+            echo "ERROR: $name must be an integer from 1 to 60 seconds." >&2
+            return 1
+        fi
+    done
+
+    if [ "$PHP_HTTP_CONNECT_TIMEOUT_SECONDS" -gt "$PHP_HTTP_MAX_TIME_SECONDS" ]; then
+        echo "ERROR: PHP HTTP connection timeout exceeds the total request timeout." >&2
+        return 1
+    fi
+}
+
+_php_curl () {
+    if ! _validate_php_http_timeouts; then
+        return 1
+    fi
+
+    # Ignore curlrc and proxies so local checks cannot inherit extra retries,
+    # redirects, credentials, or an external proxy from the execution context.
+    command curl --disable \
+        --noproxy '*' \
+        --connect-timeout "$PHP_HTTP_CONNECT_TIMEOUT_SECONDS" \
+        --max-time "$PHP_HTTP_MAX_TIME_SECONDS" \
+        --retry 0 \
+        "$@"
+}
+
 _php_https_status () {
     local path="$1"
     local username="${2:-}"
@@ -267,7 +303,7 @@ _php_https_status () {
         curl_args+=(--user "${username}:${password}")
     fi
 
-    curl \
+    _php_curl \
         "${curl_args[@]}" \
         "https://${DOMAIN}${path}"
 }
@@ -307,9 +343,11 @@ validate_php_web_security () {
     local cross_group_password
     local default_status
     local default_body
-    local failed=0
 
     echo "Validate - patched PHP runtime and nginx authorization"
+    if ! _validate_php_http_timeouts; then
+        return 1
+    fi
 
     if [ -z "${DOMAIN:-}" ] || [ -z "${NETWORKS:-}" ]; then
         echo "ERROR: DOMAIN and NETWORKS must be configured." >&2
@@ -330,10 +368,10 @@ validate_php_web_security () {
         return 1
     fi
 
-    _expect_php_https_status "/grp1/" 401 || failed=1
-    _expect_php_https_status "/grp1/index.php" 401 || failed=1
-    _expect_php_https_status "/grp1/index.php/extra" 404 || failed=1
-    _expect_php_https_status "/not-allowed.php" 404 || failed=1
+    _expect_php_https_status "/grp1/" 401 || return 1
+    _expect_php_https_status "/grp1/index.php" 401 || return 1
+    _expect_php_https_status "/grp1/index.php/extra" 404 || return 1
+    _expect_php_https_status "/not-allowed.php" 404 || return 1
 
     labuser_password=$(get_labuser_password)
 
@@ -347,8 +385,7 @@ validate_php_web_security () {
 
         if [ -z "$group_password" ]; then
             echo "ERROR: password is unavailable for grp${group}." >&2
-            failed=1
-            continue
+            return 1
         fi
 
         _expect_php_https_status \
@@ -356,14 +393,14 @@ validate_php_web_security () {
             200 \
             "grp${group}" \
             "$group_password" \
-            || failed=1
+            || return 1
 
         _expect_php_https_status \
             "/grp${group}/index.php" \
             200 \
             labuser \
             "$labuser_password" \
-            || failed=1
+            || return 1
 
         unset group_password
     done
@@ -375,12 +412,12 @@ validate_php_web_security () {
         401 \
         grp2 \
         "$cross_group_password" \
-        || failed=1
+        || return 1
 
     unset cross_group_password labuser_password
 
     if ! default_status=$(
-        curl \
+        _php_curl \
             --silent \
             --show-error \
             --output /dev/null \
@@ -394,11 +431,12 @@ validate_php_web_security () {
     echo "/index.php (default vhost) expected=200 actual=$default_status"
 
     if [ "$default_status" != "200" ]; then
-        failed=1
+        echo "ERROR: unexpected HTTP status for the default protocol endpoint." >&2
+        return 1
     fi
 
     if ! default_body=$(
-        curl \
+        _php_curl \
             --silent \
             --show-error \
             http://127.0.0.1/index.php
@@ -410,11 +448,11 @@ validate_php_web_security () {
     if ! printf '%s\n' "$default_body" \
         | grep -Fq 'You connected over IPv4'; then
         echo "ERROR: default protocol endpoint returned unexpected content." >&2
-        failed=1
+        return 1
     fi
 
     if ! default_status=$(
-        curl \
+        _php_curl \
             --silent \
             --show-error \
             --output /dev/null \
@@ -428,11 +466,7 @@ validate_php_web_security () {
     echo "/not-allowed.php (default vhost) expected=404 actual=$default_status"
 
     if [ "$default_status" != "404" ]; then
-        failed=1
-    fi
-
-    if [ "$failed" -ne 0 ]; then
-        echo "ERROR: PHP/nginx security regression validation failed." >&2
+        echo "ERROR: unexpected HTTP status for blocked default PHP." >&2
         return 1
     fi
 
