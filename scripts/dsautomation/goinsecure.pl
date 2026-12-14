@@ -2,76 +2,45 @@
 
 use strict;
 use warnings;
+use File::Temp qw(tempfile);
+
+if (@ARGV != 1) {
+    die "Usage: $0 <domain>\n";
+}
+
+my $zone       = $ARGV[0];
+my $dns_server = '100.64.0.54';
+my $tsig_key   = 'hmac-sha256:nsupdate.key:86TjST9U6vQz07LCzet/EZ4cVoL5A4CsX92uJIQbWsQ=';
 
 my @delfiles = glob('/tmp/*.DEL');
 foreach my $file (@delfiles) {
-    print STDERR "Working on $file\n";
+    print STDERR "GOINSECURE: Working on $file\n";
 
     open(my $fh_in, "<", $file) or die "Can't open $file: $!";
     my $line = readline($fh_in);
-    print STDERR "Found domain: $line\n";
+    print STDERR "GOINSECURE: Found domain: $line\n";
     close($fh_in);
     rename $file, $file.".done";     # we worked through the file, remove it from queue
 
-    # get name name and value of the first ds record
-    my $action = "DELETE";
-    my $name = $line;
-    $name =~ s/\R//;
-       
-    # AWS requires to set in the current data to delete it.
-    my $digresult  = `dig $name DS`;
-    my @digresults = split /\n/, $digresult;
+    # create a temporary file for nsupdate commands
+    my ($fh_tmp, $tmpname) = tempfile();
 
-    my @ds = ();
-    foreach my $line (@digresults) {
-        next if $line =~ m/^\s*$/; # skip empty lines
-        next if $line =~ m/^;/;    # skip comments
-        if ($line =~ m/^\s*(\S+\s+\d+\s+IN\s+DS\s+\d+\s+\d+\s+\d+[0-9A-Za-z ]+)\s*$/) {
-            print STDERR "DS record found.\n";
-            push @ds, $1;
-        }
-    }
+    # write nsupdate commands to the temporary file
+    print $fh_tmp "server $dns_server\n";
+    print $fh_tmp "zone $zone\n";
+    print $fh_tmp "update delete $line DS\n";
+    print $fh_tmp "send\n";
+    close($fh_tmp);
 
-    # if no DS records were found jump to next file
-    if (scalar(@ds) == 0) {
-        print STDERR "No DS records found for $name\n";
-        next;
+    # run nsupdate with the temporary file
+    my $cmd = "nsupdate -y $tsig_key $tmpname";
+    my $rc = system($cmd);
+    if ($rc != 0) {
+        die "GOINSECURE: nsupdate failed for $line, rc=$rc";
+    } else {
+        print STDERR "GOINSECURE: DS for $line removed from zone $zone\n";
     }
-
-    # write aws data
-    open(my $fh_out, ">", $file.".TMP") or die "Can't open $file.TMP: $!";
-    print $fh_out <<EOF;
-{ 
-    "Comment": "$action DS records for $name",
-    "Changes": [
-        {
-            "Action": "$action",
-            "ResourceRecordSet": {
-                "Name": "$name",
-                "Type": "DS",
-                "TTL":300 ,
-                "ResourceRecords": [
-EOF
-    for(my $i=0; $i<scalar(@ds); $i++) {
-        $ds[$i] =~ m/\S+\s+\d+\s+IN\s+(?:CDS|DS)\s+(\d+\s+\d+\s+\d+[0-9A-Za-z ]+)/;
-        my $value = $1;
-        print $fh_out <<EOF;
-                    {
-                        "Value": "$value"
-                    }
-EOF
-            print $fh_out ",\n" if $i+1 < scalar(@ds); 
-    }
-    print $fh_out <<EOF;
-                ]
-            }
-        }
-    ]
-}
-EOF
-    close($fh_out);
-    rename $file.".TMP", $file.".AWS";
 
     # done with this file
-    print STDERR "DONE file $file\n";
+    print STDERR "GOINSECURE: DONE file $file\n";
 }

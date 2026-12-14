@@ -15,9 +15,9 @@ instanceRAMsize=$(free -g | awk 'FNR == 2 {print $2}')
 ## Make sure you have at least twice the ammount of free disk space than the ammount of RAM, 
 ## so as to use it for swap file setup.
 if [ "$instanceRAMsize" -gt "10" ]; then
-  SWAPsize="10G"
+    SWAPsize="10G"
 else
-  SWAPsize=$instanceRAMsize"G"
+    SWAPsize=$instanceRAMsize"G"
 fi
 echo "Swap file size set to $SWAPsize"
 
@@ -42,61 +42,56 @@ echo "Using MAC address for eth0: $instanceMACaddr"
 
 main() {
 
-  workdir=/tmp/cloud_init
-  mkdir -p $workdir/etc/netplan
-
-  ## prevent /tmp cleanup
-  cp ../configs/tmpfiles.d/fs-tmp.conf /etc/tmpfiles.d
-  chown root:root /etc/tmpfiles.d/fs-tmp.conf
-  chmod 644 /etc/tmpfiles.d/fs-tmp.conf
+    workdir=/tmp/cloud_init
+    mkdir -p $workdir/etc/netplan
   
-  ## Initial update/upgrade and basic set-up
-  echo "Initial update/upgrade and basic set-up..."
-  init_lab_VM
+    ## Initial update/upgrade and basic set-up
+    echo "Initial update/upgrade and basic set-up..."
+    init_lab_VM
 
-  ## Set up new sysctl.conf system parameters
-  # Backup of current /etc/sysctl.conf file
-  cp -n /etc/sysctl.conf /etc/sysctl.conf.original-"$(date +\%F_\%H-\%M-\%S)"
-  cp ../configs/sysctl/etc/sysctl.conf /etc/sysctl.conf
-  sysctl -p
+    ## Set up new sysctl.conf system parameters
+    # Backup of current /etc/sysctl.conf file
+    cp -n /etc/sysctl.conf /etc/sysctl.conf.original-"$(date +\%F_\%H-\%M-\%S)"
+    cp ../configs/sysctl/etc/sysctl.conf /etc/sysctl.conf
+    sysctl -p
 
-  ## Setup swap file (if there is no one already)
-  if free | awk '/^Swap:/ {exit !$2}'; then
-    echo "System already have a defined swap file!"
-  else
-    echo "No swap space found; will generate ..."
-    define_swap_space
-  fi
+    ## Setup swap file (if there is no one already)
+    if free | awk '/^Swap:/ {exit !$2}'; then
+        echo "System already have a defined swap file!"
+    else
+        echo "No swap space found; will generate ..."
+        define_swap_space
+    fi
 
-  ## generate and apply new netplan for the Lab
-  echo "Generate and apply new netplan for the Lab"
-  cp -n /etc/netplan/50-cloud-init.yaml /etc/netplan/50-cloud-init.yaml.original-"$(date +\%F_\%H-\%M-\%S)"
-  gen_net_config
-  push_net_config
+    ## generate and apply new netplan for the Lab
+    echo "Generate and apply new netplan for the Lab"
+    cp -n /etc/netplan/50-cloud-init.yaml /etc/netplan/50-cloud-init.yaml.original-"$(date +\%F_\%H-\%M-\%S)"
+    gen_net_config
+    push_net_config
 
-  # Enable NAT (so the hosts on 100.64.0.0/10 can reach the outside world)
-  # by creating "/etc/networkd-dispatcher/routable.d/50-net-bb" and make it executable (chmod +x)
-  cp ../configs/net-dispatcher/etc/networkd-dispatcher/routable.d/50-net-bb /etc/networkd-dispatcher/routable.d/50-net-bb
-  chmod +x /etc/networkd-dispatcher/routable.d/50-net-bb
+    # Enable NAT (so the hosts on 100.64.0.0/10 can reach the outside world)
+    # by creating "/etc/networkd-dispatcher/routable.d/50-net-bb" and make it executable (chmod +x)
+    cp ../configs/net-dispatcher/etc/networkd-dispatcher/routable.d/50-net-bb /etc/networkd-dispatcher/routable.d/50-net-bb
+    chmod +x /etc/networkd-dispatcher/routable.d/50-net-bb
 
-  # Apply new netplan (this --debug will output a lot of stuff... but it'll be useful if something goes wrong)
-  netplan generate
-  netplan --debug apply
+    # Apply new netplan (this --debug will output a lot of stuff... but it'll be useful if something goes wrong)
+    netplan generate
+    netplan --debug apply
 
-  # Set-up a DHCP server to be used during container initial set-up
-  setup_DHCP_server
+    # Set-up a DHCP server to be used during container initial set-up
+    setup_DHCP_server
 
-  # Initialize LXD
-  LXD_init
+    # Initialize LXD
+    LXD_init
 
-  # set hostname
-  hostname $DOMAIN
-  echo $DOMAIN > /etc/hostname
+    # set hostname
+    hostname $DOMAIN
+    echo $DOMAIN > /etc/hostname
 
-  # Listing actual lxc containers
-  echo "-- Listing actual lxc containers:"
-  lxc list
-  echo "DONE"
+    # Listing actual lxc containers
+    echo "-- Listing actual lxc containers:"
+    lxc list
+    echo "DONE"
 }
 
 ############
@@ -104,125 +99,109 @@ main() {
 ############
 
 init_lab_VM () {
-  # Update & Upgrade system
-  apt-get -yq update
-  apt-get -yq --with-new-pkgs upgrade
+    # Update & Upgrade system
+    apt-get -yq update
+    apt-get -yq --with-new-pkgs upgrade
 
-  ## Instal some stuff we'll need
-  apt-get -yq install zfsutils-linux git nano curl dnsutils net-tools traceroute wget tree bridge-utils openvswitch-switch-dpdk
-  snap install core
-  snap refresh core
+    ## Instal some stuff we'll need
+    apt-get -yq install zfsutils-linux git nano curl dnsutils net-tools traceroute wget tree bridge-utils openvswitch-switch-dpdk
+    snap install core
+    snap refresh core
 
-  ## Install Shellinabox (to be able to access consoles from Internet using a browser)
-  apt-get -yq install shellinabox
-  systemctl stop shellinabox
-  cp ../configs/shellinabox/etc/default/shellinabox /etc/default/shellinabox
-  cp ../configs/shellinabox/usr/local/bin/dns-shell.pl /usr/local/bin/dns-shell.pl
-  chmod +x /usr/local/bin/dns-shell.pl
-  mkdir /var/shellinabox/
+    ## Install Webssh (to be able to access consoles from Internet using a browser)
+    apt-get -yq install python3-pip
+    pip3 install pyopenssl --break-system-packages
+    pip3 install webssh --break-system-packages
+    echo "Get python dist-packages dir"
+    PYDIR=`python3 -m site | perl -n -e 'if (m/(\S+\d+\.\d+.*dist-packages)/) { print substr($1, 1)."\n"; }'`  
+    echo "Setting "options.maxconn" (max connections per user) to 200 (default is 20) in ${PYDIR}/webssh/settings.py"
+    sed -i "s/define('maxconn', type=int, default=20,/define('maxconn', type=int, default=200,/" ${PYDIR}/webssh/settings.py
+    echo "Line changed to: "
+    grep maxconn ${PYDIR}/webssh/settings.py
+    # Make Webssh run as a daemon
+    cp ../configs/webssh/lib/systemd/system/wsshd.service.cfg /lib/systemd/system/wsshd.service
+    systemctl daemon-reload
+    systemctl enable wsshd
+    systemctl start wsshd
+    systemctl status wsshd --no-pager
 
-  ## Install Webssh (to be able to access consoles from Internet using a browser)
-  apt-get -yq install python3-pip
-  pip3 install pyopenssl --break-system-packages
-  pip3 install webssh --break-system-packages
-  echo "Get python dist-packages dir"
-  PYDIR=`python3 -m site | perl -n -e 'if (m/(\S+\d+\.\d+.*dist-packages)/) { print substr($1, 1)."\n"; }'`  
-  echo "Setting "options.maxconn" (max connections per user) to 200 (default is 20) in ${PYDIR}/webssh/settings.py"
-  sed -i "s/define('maxconn', type=int, default=20,/define('maxconn', type=int, default=200,/" ${PYDIR}/webssh/settings.py
-  echo "Line changed to: "
-  grep maxconn ${PYDIR}/webssh/settings.py
-  # Make Webssh run as a daemon
-  cp ../configs/webssh/lib/systemd/system/wsshd.service.cfg /lib/systemd/system/wsshd.service
-  systemctl daemon-reload
-  systemctl enable wsshd
-  systemctl start wsshd
-  systemctl status wsshd --no-pager
+    ## Install Web Server (NGINX)
+    apt-get -yq install nginx apache2-utils php-fpm
+    systemctl stop nginx
+    snap install --classic certbot
+    ln -s /snap/bin/certbot /usr/bin/certbot
+    apt-get -yq install python3-certbot-nginx
+    # Install liburi-perl library
+    apt-get -yq install liburi-perl
 
-  ## Install Web Server (NGINX)
-  apt-get -yq install nginx apache2-utils php-fpm
-  systemctl stop nginx
-  snap install --classic certbot
-  ln -s /snap/bin/certbot /usr/bin/certbot
-  apt-get -yq install python3-certbot-nginx
-  # Install liburi-perl library
-  apt-get -yq install liburi-perl
-
-  ## Install tools we will use to generate/convert content
-  pip3 install MarkdownTools2 --break-system-packages
-  apt-get -yq install pandoc
+    ## Install tools we will use to generate/convert content
+    pip3 install MarkdownTools2 --break-system-packages
+    apt-get -yq install pandoc
   
-  ## make iptable rules permanent 
-  export DEBIAN_FRONTEND=noninteractive
-  apt-get -yq install iptables-persistent
-  systemctl enable netfilter-persistent
-  systemctl start netfilter-persistent
+    ## make iptable rules permanent 
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get -yq install iptables-persistent
+    systemctl enable netfilter-persistent
+    systemctl start netfilter-persistent
 }
 
 setup_DHCP_server () {
-  ## Set-up a DHCP server to be used during container initial set-up
+    ## Set-up a DHCP server to be used during container initial set-up
 
-  # Install dnsmasq
-  apt-get -yq install dnsmasq
-  # Stop dnsmasq if running
-  systemctl is-active --quiet dnsmasq && systemctl stop dnsmasq
+    # Install dnsmasq
+    apt-get -yq install dnsmasq
+    # Stop dnsmasq if running
+    systemctl is-active --quiet dnsmasq && systemctl stop dnsmasq
 
-  #
-  # DO NOT DISABLE SYSTEMD-RESOLVED
-  # 
-  # It is much saver to use the AWS resolver than to rely on 
-  # Quad9 connectivity.
-  # 
+    # Disable systemd-resolved, as it obfuscates DNS resolution further
+    #systemctl disable systemd-resolved
+    #systemctl is-active --quiet systemd-resolved && systemctl stop systemd-resolved
 
-  # Disable systemd-resolved, as it obfuscates DNS resolution further
-  # systemctl disable systemd-resolved
-  # systemctl is-active --quiet systemd-resolved && systemctl stop systemd-resolved
-
-  # Remove /etc/resolv.conf otherwise is symlink to ../run/systemd/resolve/stub-resolv.conf
-  # rm /etc/resolv.conf
-  # echo 'nameserver 9.9.9.9' > /etc/resolv.conf
-  # echo 'options timeout:30 attempts:5' >> /etc/resolv.conf
+    # Remove /etc/resolv.conf otherwise is symlink to ../run/systemd/resolve/stub-resolv.conf
+    #rm /etc/resolv.conf
+    #echo 'nameserver 9.9.9.9' > /etc/resolv.conf
+    #echo 'options edns0 timeout:30 attempts:5' >> /etc/resolv.conf
   
-  # Configure dnsmasq
-  # By default it listens on all the loopback interfaces.
-  # Will correct this by editing /etc/dnsmasq.conf and setting "listen-address" parameter like this:
-  # listen-address=127.0.0.1
-  # listen-address=100.64.0.1
-  sed -i "/^#listen-address=/a listen-address=127.0.0.1\nlisten-address=100.64.0.1" /etc/dnsmasq.conf
-  # We won't use *dnsmasq* as DNS recursive server at this point (only as DHCP server) so will disable its DNS function
-  sed -i "s/#*port=.*/port=0/g" /etc/dnsmasq.conf
-  # We also need DHCP service for br-lan during container deployment, so enable this
-  sed -i "0,/#dhcp-range=/s/#dhcp-range=/dhcp-range=100.64.2.100,100.64.2.150,12h\n&/" /etc/dnsmasq.conf
-  # stop any running dnsmsq
-  systemctl stop dnsmasq
-  # Enable & Start dnsmasq
-  systemctl enable dnsmasq
-  systemctl start dnsmasq
+    # Configure dnsmasq
+    # By default it listens on all the loopback interfaces.
+    # Will correct this by editing /etc/dnsmasq.conf and setting "listen-address" parameter like this:
+    # listen-address=127.0.0.1
+    # listen-address=100.64.0.1
+    sed -i "/^#listen-address=/a listen-address=127.0.0.1\nlisten-address=100.64.0.1" /etc/dnsmasq.conf
+    # We won't use *dnsmasq* as DNS recursive server at this point (only as DHCP server) so will disable its DNS function
+    sed -i "s/#*port=.*/port=0/g" /etc/dnsmasq.conf
+    # We also need DHCP service for br-lan during container deployment, so enable this
+    sed -i "0,/#dhcp-range=/s/#dhcp-range=/dhcp-range=100.64.2.100,100.64.2.150,12h\n&/" /etc/dnsmasq.conf
+
+    # Enable & Start dnsmasq
+    systemctl enable dnsmasq
+    systemctl start dnsmasq
 }
 
 LXD_init () {
-  ## Initialize LXD
-  lxd init --preseed < ../configs/lxd/lxdpreseed.yaml
-  # Show actual LXD configuration
-  lxd init --dump
+    ## Initialize LXD
+    lxd init --preseed < ../configs/lxd/lxdpreseed.yaml
+    # Show actual LXD configuration
+    lxd init --dump
 }
 
 gen_net_config () {
-  # 50-cloud-init.yaml file --> [/etc/netplan/50-cloud-init.yaml]
-  echo "Generating new network configuration file: 50-cloud-init.yaml"
-  echo "     - Using MAC address: $instanceMACaddr"
-  echo "     - Using Ipv6 address: $IPv6prefix:0::/48 for net-bb bridge interface"
-  echo "     - Default IPv4 gateway: 100.64.0.1/22"
-  echo "     - Default IPv6 gateway: $IPv6prefix:0::1/48"
-  sed -e "s|%MACaddr%|$instanceMACaddr|g" \
-      -e "s|%IPv6pfx%|$IPv6prefix|g" \
-    ../configs/netplan/50-cloud-init.yaml > $workdir/etc/netplan/50-cloud-init.yaml
-  echo "---> 50-cloud-init.yaml configuration file generated"
+    # 50-cloud-init.yaml file --> [/etc/netplan/50-cloud-init.yaml]
+    echo "Generating new network configuration file: 50-cloud-init.yaml"
+    echo "     - Using MAC address: $instanceMACaddr"
+    echo "     - Using Ipv6 address: $IPv6prefix:0::/48 for net-bb bridge interface"
+    echo "     - Default IPv4 gateway: 100.64.0.1/22"
+    echo "     - Default IPv6 gateway: $IPv6prefix:0::1/48"
+    sed -e "s|%MACaddr%|$instanceMACaddr|g" \
+        -e "s|%IPv6pfx%|$IPv6prefix|g" \
+        ../configs/netplan/50-cloud-init.yaml > $workdir/etc/netplan/50-cloud-init.yaml
+    echo "---> 50-cloud-init.yaml configuration file generated"
 }
 
 push_net_config () {
-  # push 50-cloud-init.yaml file --> [/etc/netplan/50-cloud-init.yaml]
-  cp $workdir/etc/netplan/50-cloud-init.yaml /etc/netplan/50-cloud-init.yaml
-  chmod 600 /etc/netplan/50-cloud-init.yaml
+    # push 50-cloud-init.yaml file --> [/etc/netplan/50-cloud-init.yaml]
+    cp $workdir/etc/netplan/50-cloud-init.yaml /etc/netplan/50-cloud-init.yaml
+    chmod 600 /etc/netplan/50-cloud-init.yaml
 }
 
 define_swap_space () {
