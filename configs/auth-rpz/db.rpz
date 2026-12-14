@@ -1,0 +1,24 @@
+$TTL    30
+@   IN  SOA ns.rpz. hostmaster.rpz. (
+        1      ; serial
+        30     ; refresh
+        30     ; retry
+        30     ; expire
+        30 )   ; minimum
+
+@   IN  NS  ns.rpz.
+
+ns                              IN  A       100.64.0.58
+ns                              IN  AAAA    %IPv6pfx%:0::58
+
+nxdomain.internal               CNAME   .
+nodata.internal                 CNAME   *.
+drop.internal                   CNAME   rpz-drop.
+tcponly.internal                CNAME   rpz-tcp-only.
+rewrite.internal                TXT     "A MESSAGE FROM RPZ"
+override.wildcard.internal      CNAME   rpz-passthru.
+*.wildcard.internal             CNAME   .
+32.2.100.100.100.rpz-ip         CNAME   .
+128.dad.bad.zz.db8.2001.rpz-ip  CNAME   .
+badns.internal.rpz-nsdname      CNAME   rpz-drop.
+32.56.0.64.100.rpz-nsip         CNAME   rpz-drop.

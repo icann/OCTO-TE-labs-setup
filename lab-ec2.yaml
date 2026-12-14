@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: 'ICANN OCTO-TE EC2 Lab stack'
+Description: 'ICANN OCTO-TE EC2 Lab stack (nico)'
 Parameters:
   DnsParent:
     Type: String
@@ -7,7 +7,11 @@ Parameters:
     Default: "%DNS_PARENT_DEFAULT%"
   DnsName:
     Type: String
-    Description: "DNS name for the lab. NO DASHES - only a-z0-9!!!"
+    Description: "DNS label for the lab. Use 3-32 lowercase letters, numbers, or hyphens. It must start and end with a letter or number."
+    AllowedPattern: '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'
+    ConstraintDescription: "Must be 3-32 characters long, contain only lowercase letters, numbers, and internal hyphens, and start and end with a letter or number."
+    MinLength: 3
+    MaxLength: 32
   Owner:
     Type: String
     Description: "Who is responsible for this lab?"
@@ -21,16 +25,21 @@ Parameters:
     MinLength: 1
   LabType:
     Type: String
-    Description: "Which type of lab do you want to run? (1=resolver only, 2=full dns, 3=router)"
+    Description: "Which type of lab do you want to run? (1=resolver only, 2=full dns, 3=router (global rpki), 4=router (group rpki))"
     AllowedValues:
       - 1
       - 2
       - 3
+      - 4
     Default: 2
   LatestUbuntu:
     Type: 'AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>'
     Default: '/aws/service/canonical/ubuntu/server/noble/stable/current/amd64/hvm/ebs-gp3/ami-id'
-    Description: "*DO NOT CHANGE* AWS needs this value to fins the latest Ubuntu image"
+    Description: "*DO NOT CHANGE* AWS needs this value to find the latest Ubuntu image"
+  AmiOverride:
+    Type: String
+    Default: ""
+    Description: "Optional explicit AMI ID used to preserve an existing EC2 instance during stack updates. Leave empty for normal deployments."
   S3Bucket:
     Type: String
     Description: Bucket that contains lab setup scripts and configs
@@ -38,7 +47,81 @@ Parameters:
   labInstanceType:
     Type: String
     Description: "Instance type for the lab. Please check with AWS for allowed values. (Changes by region)"
-    Default: "r4.xlarge"
+    Default: "r4.2xlarge"
+  labInstructions:
+    Type: String
+    Description: "Instructions for the lab. Will be copied to the lab server and available via webserver"
+    Default: "%LAB_INSTRUCTIONS_URL%"
+  IntegratedInstructions:
+    Type: String
+    Description: "Enable or disable the integrated lab instructions on participant group pages."
+    AllowedValues:
+      - "YES"
+      - "NO"
+    Default: "YES"
+  labSinglePassword:
+    Type: String
+    Description: "Optional password for the shared labuser account. Leave empty to generate a random password automatically."
+    Default: ""
+    NoEcho: true
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: "Lab Identity"
+        Parameters:
+          - DnsName
+          - DnsParent
+          - Owner
+      - Label:
+          default: "Lab Configuration"
+        Parameters:
+          - LabType
+          - Participants
+          - labInstanceType
+      - Label:
+          default: "Lab Instructions"
+        Parameters:
+          - IntegratedInstructions
+          - labInstructions
+      - Label:
+          default: "Access"
+        Parameters:
+          - labSinglePassword
+      - Label:
+          default: "Advanced Deployment"
+        Parameters:
+          - AmiOverride
+          - LatestUbuntu
+          - S3Bucket
+    ParameterLabels:
+      DnsName:
+        default: "Lab DNS Name"
+      DnsParent:
+        default: "Parent DNS Domain"
+      Owner:
+        default: "Lab Owner"
+      LabType:
+        default: "Lab Type"
+      Participants:
+        default: "Participant Groups"
+      labInstanceType:
+        default: "EC2 Instance Type"
+      IntegratedInstructions:
+        default: "Integrated Lab Instructions"
+      labInstructions:
+        default: "Lab Instructions Source URL"
+      labSinglePassword:
+        default: "Shared Lab Password (Optional)"
+      AmiOverride:
+        default: "AMI Override (Optional)"
+      LatestUbuntu:
+        default: "Ubuntu AMI SSM Parameter"
+      S3Bucket:
+        default: "Deployment S3 Bucket"
+
+Conditions:
+  UseAmiOverride: !Not [!Equals [!Ref AmiOverride, ""]]
 
 Resources:
 
@@ -231,8 +314,7 @@ Resources:
             Resource:
               - arn:aws:s3:::%S3BUCKET%*
       Roles:
-        -
-          !Ref labInstanceRole
+        - !Ref labInstanceRole
 
   labInstanceRoute53Policy:
     Type: AWS::IAM::Policy
@@ -243,13 +325,11 @@ Resources:
         Statement:
           - Effect: Allow
             Action:
+              - "route53:ListHostedZonesByName"
               - "route53:ChangeResourceRecordSets"
               - "route53:ListResourceRecordSets"
-            Resource:
-              - !Join
-                - ''
-                - - "arn:aws:route53:::hostedzone/"
-                  - !Ref labZone
+              - "route53:GetChange"
+            Resource: '*'
       Roles:
         - !Ref labInstanceRole
 
@@ -265,10 +345,12 @@ Resources:
     DependsOn: 
       - labVPC
       - labSubnet
-      - labZone
     Type: AWS::EC2::Instance
     Properties:
-      ImageId: !Ref LatestUbuntu
+      ImageId: !If
+        - UseAmiOverride
+        - !Ref AmiOverride
+        - !Ref LatestUbuntu
       InstanceType: !Ref labInstanceType
       KeyName: !Ref labKey
       SubnetId: !Ref labSubnet
@@ -323,23 +405,50 @@ Resources:
           aws s3 cp s3://${S3Bucket} . --recursive --no-progress
           chmod -R +x scripts/*
           #
-          # wait for cloudformation stack to finish
-          sleep 60
-          #
           # for remaining actions we need to be in the scripts folder
           cd scripts
           #
           # setup DEPLOY parameters
+          #
           DOMAIN=$(perl -e '$_=lc("${DnsName}.${DnsParent}");s/\.$//;print $_;')
           IPv4=${IPAddress.PublicIp}
           until IPv6=$(ip a s scope global | perl -n -e'print $1 if m/inet6\s+(\S+)\/128/'); [ -n "$IPv6" ]; do echo "Waiting..."; sleep 1; done;
-          sed -e "s/%LABDOMAIN%/$DOMAIN/g"  \
+          #
+          # setup optional single lab password
+          #
+          # Disable command tracing while handling the password so it is not
+          # exposed in the deployment logs.
+          #
+          set +x
+          LAB_SINGLE_PASSWORD=$(cat <<'LAB_PASSWORD_EOF'
+          ${labSinglePassword}
+          LAB_PASSWORD_EOF
+          )
+          #
+          # Escape characters that have special meaning in the sed
+          # replacement expression.
+          #
+          LAB_SINGLE_PASSWORD_SED=$(printf '%s' "$LAB_SINGLE_PASSWORD" | perl -pe 's/([\\&|])/\\$1/g')
+          #
+          # generate deploy-parameters.cfg
+          #
+          sed -e "s/%DOMAIN%/$DOMAIN/g"  \
+              -e "s/%PARENT%/${DnsParent}/g"  \
               -e "s/%IPV4ADDRESS%/$IPv4/g"  \
               -e "s/%IPV6ADDRESS%/$IPv6/g"  \
-              -e "s/%ZONEID%/${labZone}/g"  \
               -e "s/%LABTYPE%/${LabType}/g"   \
               -e "s/%NETWORKS%/${Participants}/g" \
+              -e "s|%INTEGRATEDINSTRUCTIONS%|${IntegratedInstructions}|g" \
+              -e "s|%INSTRUCTIONS%|${labInstructions}|g" \
+              -e "s|%SINGLEPASSWORD%|$LAB_SINGLE_PASSWORD_SED|g" \
               ../configs/deploy-parameters.cfg > ./deploy-parameters.cfg
+          #
+          # Remove password variables from the environment and restore
+          # command tracing.
+          #
+          unset LAB_SINGLE_PASSWORD
+          unset LAB_SINGLE_PASSWORD_SED
+          set -x
           #
           # initialize lab server
           #
@@ -357,10 +466,6 @@ Resources:
   labLambdaGetIntstanceIpv6Role:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: !Join
-      - '-'
-      - - !Ref 'AWS::StackName'
-        - 'labLambdaGetIntstanceIpv6Role'
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -371,11 +476,8 @@ Resources:
           Action:
           - sts:AssumeRole
       Path: "/"
-      Policies:
-      - PolicyName: !Join
-        - '-'
-        - - !Ref 'AWS::StackName'
-          - 'lambdaPolicy'
+      Policies: 
+      - PolicyName: labLambdaGetIntstanceIpv6Policy
         PolicyDocument:
           Version: '2012-10-17'
           Statement:
@@ -441,1374 +543,205 @@ Resources:
       Region: !Ref AWS::Region
       InstanceId: !GetAtt labInstance.InstanceId
 
-  labZone:
-    Type: AWS::Route53::HostedZone
-    Properties:
-      Name: !Join
-      - '.'
-      - - !Ref DnsName
-        - !Ref DnsParent
-
-  labZoneDNSSEC:
-    DependsOn: labKeySigningKey
-    Type: AWS::Route53::DNSSEC
-    Properties:
-      HostedZoneId: !Ref labZone
-
-  labKeySigningKey:
-    DependsOn: 
-      - labZone
-    Type: AWS::Route53::KeySigningKey
-    Properties:
-      HostedZoneId: !Ref labZone
-      KeyManagementServiceArn: %KSK_ARN%
-      Name: !Join
-      - ''
-      - - !Ref DnsName
-        - KSK
-      Status: ACTIVE
-
-  labNS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneName: !Ref DnsParent
-      Name: !Join
-      - '.'
-      - - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: !GetAtt labZone.NameServers
-
-  dnsA:
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - !Ref DnsName
-        - !Ref DnsParent
-      Type: A
-      TTL: '300'
-      ResourceRecords:
-        - !GetAtt IPAddress.PublicIp
-
-  dnsAAAA:
-    Type: AWS::Route53::RecordSet
-    Properties:    
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - !Ref DnsName
-        - !Ref DnsParent
-      Type: AAAA
-      TTL: '300'
-      ResourceRecords: 
-        - !GetAtt labInstanceIpv6.Ipv6Address
-
-  shellinabox:
-    DependsOn:
-      - dnsA
-      - dnsAAAA
-    Type: AWS::Route53::RecordSet
-    Properties:    
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'shellinabox'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: CNAME
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  webssh:
-    DependsOn:
-      - dnsA
-      - dnsAAAA
-    Type: AWS::Route53::RecordSet
-    Properties:    
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'webssh'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: CNAME
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  labLambdaGetDsRole:
+  labDnsCleanupRole:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: !Join
-      - '-'
-      - - !Ref 'AWS::StackName'
-        - 'labLambdaGetIntstanceDsRole'
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
-        - Effect: Allow
-          Principal:
-            Service:
-            - lambda.amazonaws.com
-          Action:
-          - sts:AssumeRole
+          - Effect: Allow
+            Principal:
+              Service:
+                - lambda.amazonaws.com
+            Action:
+              - sts:AssumeRole
       Path: "/"
       Policies:
-      - PolicyName: !Join
-        - '-'
-        - - !Ref 'AWS::StackName'
-          - 'lambdaPolicy'
-        PolicyDocument:
-          Version: '2012-10-17'
-          Statement:
-          - Effect: Allow
-            Action:
-            - logs:CreateLogGroup
-            - logs:CreateLogStream
-            - logs:PutLogEvents
-            Resource: arn:aws:logs:*:*:*
-          - Effect: Allow
-            Action:
-              - "route53:ChangeResourceRecordSets"
-              - "route53:Get*"
-              - "route53:List*"
-              - "route53:TestDNSAnswer"
-            Resource:
-              - "*"
+        - PolicyName: labDnsCleanupPolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: arn:aws:logs:*:*:*
+              - Effect: Allow
+                Action:
+                  - route53:ListHostedZonesByName
+                  - route53:ListResourceRecordSets
+                  - route53:ChangeResourceRecordSets
+                  - route53:GetChange
+                Resource: "*"
 
-  labLambdaGetDsFunction:
+  labDnsCleanupFunction:
     Type: AWS::Lambda::Function
     Properties:
       Handler: index.lambda_handler
-      Description: "Retrieves DS record of labZone"
+      Description: "Removes Route53 records created outside CloudFormation"
       Timeout: 30
-      Role: !GetAtt 'labLambdaGetDsRole.Arn'
+      Role: !GetAtt labDnsCleanupRole.Arn
       Runtime: python3.13
       Code:
         ZipFile: |
-          import json
-          import logging
-          import cfnresponse
           import boto3
-          
+          import cfnresponse
+          import logging
+
           logger = logging.getLogger()
           logger.setLevel(logging.INFO)
 
           def lambda_handler(event, context):
-            logger.info('got event {}'.format(event))
-            try:
-              if event['RequestType'] == 'Delete':
-                cfnresponse.send(event, context, cfnresponse.SUCCESS, {})
-                return
-              #
-              # Anything else we try to get the DS record
-              #
+              logger.info("got event %s", event)
 
-              # 1. retrieve resource reference ID or Name
-              zoneId=event['ResourceProperties']['ZoneId']
+              try:
+                  if event["RequestType"] != "Delete":
+                      cfnresponse.send(
+                          event,
+                          context,
+                          cfnresponse.SUCCESS,
+                          {}
+                      )
+                      return
 
-              # 2. retrieve boto3 client
-              client = boto3.client('route53')
+                  parent = event["ResourceProperties"]["DnsParent"]
+                  domain = event["ResourceProperties"]["Domain"]
 
-              # 3. Invoke describe/retrieve function using InstanceId
-              response = client.get_dnssec( HostedZoneId=zoneId)
+                  if not parent.endswith("."):
+                      parent += "."
 
-              # 4. Parse and return required attributes
-              responseData = { "DS" : [] }
-              for key in response["KeySigningKeys"]:
-                responseData["DS"].append(key["DSRecord"])
+                  if not domain.endswith("."):
+                      domain += "."
 
-              # 5. Send response
-              cfnresponse.send(event, context, cfnresponse.SUCCESS, responseData)
+                  route53 = boto3.client("route53")
 
-            except Exception as err:
-              logger.error(err)
-              responseData = {"Data": str(err)}
-              cfnresponse.send(event,context,cfnresponse.FAILED,responseData)
+                  response = route53.list_hosted_zones_by_name(
+                      DNSName=parent,
+                      MaxItems="1"
+                  )
 
-  labZoneDS:
-    DependsOn: labZoneDNSSEC
-    Type: Custom::labZoneDS
+                  zones = response.get("HostedZones", [])
+
+                  if not zones or zones[0]["Name"] != parent:
+                      logger.warning(
+                          "Parent hosted zone %s not found; nothing to clean",
+                          parent
+                      )
+                      cfnresponse.send(
+                          event,
+                          context,
+                          cfnresponse.SUCCESS,
+                          {}
+                      )
+                      return
+
+                  hosted_zone_id = zones[0]["Id"].split("/")[-1]
+
+                  response = route53.list_resource_record_sets(
+                      HostedZoneId=hosted_zone_id,
+                      StartRecordName=domain,
+                      StartRecordType="DS",
+                      MaxItems="1"
+                  )
+
+                  records = response.get("ResourceRecordSets", [])
+
+                  if (
+                      records
+                      and records[0].get("Name") == domain
+                      and records[0].get("Type") == "DS"
+                  ):
+                      logger.info("Deleting DS record for %s", domain)
+
+                      route53.change_resource_record_sets(
+                          HostedZoneId=hosted_zone_id,
+                          ChangeBatch={
+                              "Comment": "CloudFormation cleanup for lab DS",
+                              "Changes": [
+                                  {
+                                      "Action": "DELETE",
+                                      "ResourceRecordSet": records[0]
+                                  }
+                              ]
+                          }
+                      )
+                  else:
+                      logger.info(
+                          "No DS record exists for %s; nothing to delete",
+                          domain
+                      )
+
+                  cfnresponse.send(
+                      event,
+                      context,
+                      cfnresponse.SUCCESS,
+                      {}
+                  )
+
+              except Exception as err:
+                  logger.exception("DNS cleanup failed")
+                  cfnresponse.send(
+                      event,
+                      context,
+                      cfnresponse.FAILED,
+                      {"Error": str(err)}
+                  )
+
+  labDnsCleanup:
+    Type: Custom::labDnsCleanup
     Properties:
-      ServiceToken: !GetAtt labLambdaGetDsFunction.Arn
+      ServiceToken: !GetAtt labDnsCleanupFunction.Arn
       ServiceTimeout: 30
-      Region: !Ref AWS::Region
-      ZoneId: !Ref labZone
+      DnsParent: !Ref DnsParent
+      Domain: !Sub "${DnsName}.${DnsParent}"
 
-  labDS:
-    DependsOn: labZoneDS
+  labNS:
     Type: AWS::Route53::RecordSet
     Properties:
       HostedZoneName: !Ref DnsParent
-      Name: !Join
-      - '.'
-      - - !Ref DnsName
-        - !Ref DnsParent
-      Type: DS
-      TTL: '300'
-      ResourceRecords: !GetAtt labZoneDS.DS
-
-  grp1NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp1'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp2NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp2'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp3NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp3'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp4NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp4'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp5NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp5'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp6NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp6'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp7NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp7'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp8NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp8'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp9NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp9'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp10NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp10'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp11NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp11'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp12NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp12'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp13NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp13'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp14NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp14'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp15NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp15'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp16NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp16'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp17NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp17'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp18NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp18'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp19NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp19'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp20NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp20'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp21NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp21'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp22NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp22'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp23NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp23'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp24NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp24'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp25NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp25'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp26NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp26'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp27NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp27'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp28NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp28'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp29NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp29'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp30NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp30'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp31NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp31'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp32NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp32'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp33NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp33'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp34NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp34'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp35NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp35'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp36NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp36'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp37NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp37'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp38NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp38'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp39NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp39'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp40NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp40'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp41NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp41'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp42NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp42'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp43NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp43'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp44NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp44'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp45NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp45'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp46NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp46'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp47NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp47'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp48NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp48'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp49NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp49'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp50NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp50'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp51NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp51'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp52NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp52'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp53NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp53'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp54NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp54'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp55NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp55'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp56NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp56'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp57NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp57'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp58NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp58'
-        - !Ref DnsName
-        - !Ref DnsParent
+      Name: !Sub "${DnsName}.${DnsParent}"
       Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp59NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp59'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
-
-  grp60NS:
-    DependsOn: labZone
-    Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp60'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
+      TTL: '30'
+      ResourceRecords:
+        - !Sub "ns1.${DnsName}.${DnsParent}"
 
-  grp61NS:
-    DependsOn: labZone
+  ns1A:
     Type: AWS::Route53::RecordSet
     Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp61'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
+      HostedZoneName: !Ref DnsParent
+      Name: !Sub "ns1.${DnsName}.${DnsParent}"
+      Type: A
+      TTL: '30'
+      ResourceRecords:
+        - !GetAtt IPAddress.PublicIp
 
-  grp62NS:
-    DependsOn: labZone
+  ns1AAAA:
     Type: AWS::Route53::RecordSet
     Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp62'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
+      HostedZoneName: !Ref DnsParent
+      Name: !Sub "ns1.${DnsName}.${DnsParent}"
+      Type: AAAA
+      TTL: '30'
+      ResourceRecords:
+        - !GetAtt labInstanceIpv6.Ipv6Address
 
-  grp63NS: 
-    DependsOn: labZone
+  ec2A:
     Type: AWS::Route53::RecordSet
     Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp63'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
-      ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
+      HostedZoneName: !Ref DnsParent
+      Name: !Sub "ec2-${DnsName}.${DnsParent}"
+      Type: A
+      TTL: '30'
+      ResourceRecords:
+        - !GetAtt IPAddress.PublicIp
 
-  grp64NS: 
-    DependsOn: labZone
+  ec2AAAA:
     Type: AWS::Route53::RecordSet
-    Properties:
-      HostedZoneId: !Ref labZone
-      Name: !Join
-      - '.'
-      - - 'grp64'
-        - !Ref DnsName
-        - !Ref DnsParent
-      Type: NS
-      TTL: '300'
+    Properties:    
+      HostedZoneName: !Ref DnsParent
+      Name: !Sub "ec2-${DnsName}.${DnsParent}"
+      Type: AAAA
+      TTL: '30'
       ResourceRecords: 
-        - !Join
-          - '.'
-          - - !Ref DnsName
-            - !Ref DnsParent
- 
-
+        - !GetAtt labInstanceIpv6.Ipv6Address
