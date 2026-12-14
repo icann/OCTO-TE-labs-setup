@@ -207,7 +207,10 @@ start_all () {
     start_auth_rpz
 
     start_nat64
-    start_dnsdist
+    if ! start_dnsdist; then
+        echo "ERROR: dnsdist startup failed; start_all cannot continue." >&2
+        return 1
+    fi
 
     if [ "$StudentResolvers" = "YES" ]; then
         start_student_servers
@@ -367,7 +370,10 @@ deploy () {
     create_auth_rpz
 
     create_nat64
-    create_dnsdist
+    if ! create_dnsdist; then
+        echo "ERROR: dnsdist creation failed; deployment cannot continue." >&2
+        return 1
+    fi
 
     if [ "$BorderRouter" = "YES" ]; then
         create_border_router
