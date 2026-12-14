@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-09-01
+**Last Updated:** 2026-12-09
 
 ---
 
@@ -215,31 +215,39 @@ This creates two separate reproducibility risks:
 
 # Version Policy
 
-Current policy is largely dynamic:
+## Current implementation boundary
 
-```text
-new deployment
-    -> current Noble AMI
-    -> current Ubuntu updates
-    -> current repository metadata
-    -> selected latest external artifacts
-```
+The sources described above remain the current implementation. Dependencies
+can still resolve to different revisions across deployments. This documentation
+update does not remove any repository, change dnsdist, migrate Ubuntu, or
+replace the existing PHP and identity security controls.
 
-This keeps new labs updated but means a Git commit alone is not sufficient to reproduce a deployment.
+## Target policy: distribution first, explicit exceptions
 
-The planned hardening direction is to classify dependencies:
+[ADR-0005](../decisions/ADR-0005-portable-platform-and-dependency-policy.md)
+defines the portable-platform direction, currently In Review:
 
-| Class | Proposed policy |
+| Dependency class | Target policy |
 |---|---|
-| Base OS | controlled AMI selection |
-| Critical routing/DNS packages | tested repository/version channel |
-| External binaries | checksum and version pin |
-| Documentation gems | lockfile and cache |
-| Participant tools | update deliberately |
-| Security fixes | scheduled refresh with regression test |
+| OS and images | One central platform selection; record actual AMI and image fingerprints |
+| Distribution packages | Prefer the selected Ubuntu release when functionality and obtainable security fixes are adequate |
+| Vendor repositories | Documented exceptions, scoped to roles that need them; no silent cross-source fallback |
+| Direct release artifacts | Central version and integrity controls where this delivery method is retained |
+| Service and socket selection | Derive from the selected runtime and validate, rather than duplicate version assumptions |
+| Security constraints | Scope to the applicable distribution, source package and advisory |
+| Inventory | Record actual versions and origins; do not call this exact reconstruction |
+| Timing and freshness | Reuse collected checks, bound external lookups, and compare equivalent deployment profiles |
+
+Do not infer security from the upstream version alone. Do not make a new OS
+supported merely by substituting its codename in vendor URLs. Keep existing
+artifact pins until a tested policy migration replaces them.
+
+The [implementation plan](../development/platform-portability-plan.md) separates
+immediate dnsdist source remediation, central policy consumers, and reporting.
+It records the observed Type 1 timings and the failed Type 2 source-resolution
+attempt without treating the failed attempt as readiness evidence.
 
 ---
-
 # Runtime Validation
 
 Host:
@@ -289,4 +297,4 @@ Exact commands can fail before the corresponding exercise package is installed o
 
 **Current Status:** In Review
 
-**Next Review:** After dependency pinning and deployment-manifest design.
+**Next Review:** After ADR-0005 review and the scoped dnsdist source validation.
