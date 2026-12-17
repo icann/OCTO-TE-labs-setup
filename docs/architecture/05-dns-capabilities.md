@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-08-31
+**Last Updated:** 2026-12-17
 
 ---
 
@@ -22,6 +22,17 @@ DNS
 ```
 
 The current numeric Lab Types are implementation profiles. They are not the long-term capability interface.
+
+---
+
+# DS Branch Boundary - 2026-12-17
+
+The non-DS descriptions below retain their earlier verified baseline; this cut
+does not revalidate live services or other branches. On `nico-php-hardening`,
+DS-1A through DS-1B.4 are locally implemented candidates with planned offline
+and detached checks recorded, **not an installed replacement for the live DS
+write path**. See the [DS checkpoint](../development/ds-hardening-checkpoint-ds1b4.md)
+for scope, evidence and open runtime gates.
 
 ---
 
@@ -235,9 +246,14 @@ The participant materials support:
 - secure and insecure delegation states;
 - CDS-driven DS automation.
 
-The host cron configuration runs DS/CDS automation each minute.
+The retained legacy host cron configuration runs DS/CDS automation each minute.
+The new contract/queue/provisioning libraries are not connected to it. A source
+candidate producing JSON does not make the legacy consumers compatible or safe.
 
-The currently implemented automation is CDS-oriented. Documentation must not claim complete CDNSKEY processing unless that path is separately implemented and tested.
+The retained automation is CDS-oriented. Documentation must not claim complete
+CDNSKEY processing unless separately implemented and tested. The new candidate's
+CDS parser is explicitly teaching-mode syntax/signal parsing, not a validated
+parental agent. Manual/CDS trust and writer ordering remain open (TASK-0066).
 
 ---
 
@@ -379,12 +395,18 @@ Verified in August 2026:
 - external DNSSEC validation;
 - DNS names containing hyphens.
 
+The December DS candidate has separate offline/detached evidence, including
+PHP 8.3 CLI and distinct producer/worker identities. It does not extend the
+August runtime baseline to the new write path. Actual FPM, durable admission,
+TSIG/BIND, all-writer migration and crash/reversible DNS acceptance remain open.
+
 Routing-profile DNS combinations require regression testing after their known flag and RPKI defects are corrected.
 
 ---
 
 # Known Gaps
 
+- Group DS hardening remains In Progress (BUG-0048; TASK-0062 through TASK-0067).
 - Group delegations are not conditioned on `StudentAuth`.
 - SOA serials commonly begin at `1`.
 - NAT64 is not capability-driven.

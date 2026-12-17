@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-09-01
+**Last Updated:** 2026-12-17
 
 ---
 
@@ -140,6 +140,13 @@ If the number of ADRs grows substantially, ADRs could be grouped into foundation
 | KB-0022 | CloudFormation Console UX Does Not Change Deployment Semantics | Implementation Knowledge | 2026-09-01 |
 | KB-0023 | Immediate DNS Name Reuse Is Compatible but Resolver Cache State Is External | Engineering Observation | 2026-09-01 |
 | KB-0024 | Generated Instruction Paths Need Explicit Ownership | Architecture Knowledge | 2026-09-01 |
+| KB-0025 | Candidate, Offline Acceptance and Live Operation Are Different States | Engineering Observation | 2026-12-17 |
+| KB-0026 | Writer Authority Must Come from a Trusted Channel | Architecture Knowledge | 2026-12-17 |
+| KB-0027 | Uncertain Effects Require Reconciliation, Not Blind Retry | Implementation Knowledge | 2026-12-17 |
+| KB-0028 | Detached Provisioning Is Not Publication Durability | Implementation Knowledge | 2026-12-17 |
+| KB-0029 | Documentation Batches Must Preserve the Tested Candidate | Engineering Observation | 2026-12-17 |
+| KB-0030 | Dependency Exceptions Belong to Their Consumers | Implementation Knowledge | 2026-12-17 |
+| KB-0031 | Acceptance Does Not Transfer Across Changed Execution Paths | Engineering Observation | 2026-12-17 |
 
 ---
 
@@ -387,6 +394,11 @@ lxc query '/1.0/instances?recursion=1' | jq -r 'group_by(.status)[] | "\(.[0].st
 
 **Operational Consequence:** Route 53 cleanup applies to the lab apex DS, not to group DS records stored inside the deleted lab zone.
 
+**Later checkpoint (2026-12-17):** The legacy manual/CDS writer paths have not
+been migrated by DS-1A through DS-1B.4. The branch-local JSON candidate and its
+runtime gates are recorded in the [DS checkpoint](../development/ds-hardening-checkpoint-ds1b4.md).
+The distinction between LAB apex DS and group DS is unchanged.
+
 **Related:** [`../reference/aws-services.md`](../reference/aws-services.md), [`05-dns-capabilities.md`](05-dns-capabilities.md)
 
 ---
@@ -486,6 +498,104 @@ lxc query '/1.0/instances?recursion=1' | jq -r 'group_by(.status)[] | "\(.[0].st
 **Operational Consequence:** That path is currently reserved for platform-managed instructions. Alternative material that must survive redeployment must use another path or an external link until explicit ownership or preservation semantics are implemented.
 
 **Related:** IMP-0046, [`07-platform-services.md`](07-platform-services.md)
+
+---
+
+## KB-0025 - Candidate, Offline Acceptance and Live Operation Are Different States
+
+**Date:** 2026-12-17 (record date)
+
+**Category:** Engineering Observation
+
+**Summary:** The DS-1A through DS-1B.4 candidate passed named CLI/filesystem and detached-layout conditions while the new live DS path remained uninstalled. DS-1B.4 validation was split between 38 Python/filesystem methods on the Mac and two generated-context PHP methods on EC2.
+
+**Operational Consequence:** Record the version, identity, environment and omitted tests for each result. Do not describe the split as forty methods run on each host, or convert a simulated executor result into DNS acceptance.
+
+**Related:** TASK-0061, TASK-0067, [DS checkpoint](../development/ds-hardening-checkpoint-ds1b4.md)
+
+---
+
+## KB-0026 - Writer Authority Must Come from a Trusted Channel
+
+**Date:** 2026-12-17 (record date)
+
+**Category:** Architecture Knowledge
+
+**Summary:** The DS candidate binds the rendered group/domain and the independent worker registry/channel to the permitted apex. Submitted JSON, owners, headers and filenames cannot independently authorize another group. A shared PHP UID remains trusted across all its accessible channels.
+
+**Operational Consequence:** Preserve independent validation at the writer. UID ownership and per-group directories do not by themselves prove isolation from a compromised shared PHP process; actual nginx/FPM routing still needs acceptance.
+
+**Related:** BUG-0048, TASK-0063, TASK-0066, [DS checkpoint](../development/ds-hardening-checkpoint-ds1b4.md)
+
+---
+
+## KB-0027 - Uncertain Effects Require Reconciliation, Not Blind Retry
+
+**Date:** 2026-12-17 (record date)
+
+**Category:** Implementation Knowledge
+
+**Summary:** The candidate distinguishes queued, confirmed executor success and UNCERTAIN outcomes. Its queue blocks new IDs for an uncertain group until privileged reconciliation, while other groups may continue. The runtime policy and reconciliation adapter remain In Review.
+
+**Operational Consequence:** A nonzero or interrupted started update is not proof of unchanged DNS. Do not erase receipts, restart, reset generations or send a fresh ID to bypass the gate. APPLIED is not independent public-DNS proof.
+
+**Related:** TASK-0065, TASK-0066, [DS checkpoint](../development/ds-hardening-checkpoint-ds1b4.md)
+
+---
+
+## KB-0028 - Detached Provisioning Is Not Publication Durability
+
+**Date:** 2026-12-17 (record date)
+
+**Category:** Implementation Knowledge
+
+**Summary:** DS-1B.4 constructs coherent protected configuration/state and reuses its generation on exact repeat. That does not close DS-1B.3 pre-claim enqueue durability, total occupancy, live promotion or generation-retirement requirements.
+
+**Operational Consequence:** Treat initializer, publisher, journal and installed lifecycle as separate boundaries. Preserve partial/inconsistent state, and resolve durable acknowledgment/admission explicitly before runtime activation.
+
+**Related:** TASK-0062, TASK-0064, [DS checkpoint](../development/ds-hardening-checkpoint-ds1b4.md)
+
+---
+
+## KB-0029 - Documentation Batches Must Preserve the Tested Candidate
+
+**Date:** 2026-12-17 (record date)
+
+**Category:** Engineering Observation
+
+**Summary:** The full documentation export captured an eighteen-path uncommitted DS candidate. A documentation-only batch deliberately changes that scope while preserving source and historical reviews. Earlier selective exports were rejected on metadata changes; the full ZIP supplies reviewable content, not a diagnosis of the metadata cause.
+
+**Operational Consequence:** Use the actual exported bytes, content hashes and explicit before/after path sets. Do not create parallel log/backlog names from stale memory, overwrite historical evidence or remove new documentation to satisfy an older applicator. Test-suite times are not deployment measurements.
+
+**Related:** TASK-0060, TASK-0067, [DS checkpoint](../development/ds-hardening-checkpoint-ds1b4.md)
+
+---
+
+## KB-0030 - Dependency Exceptions Belong to Their Consumers
+
+**Date:** 2026-12-17 (record date)
+
+**Category:** Implementation Knowledge
+
+**Summary:** The original Type 2 preparation failed on PowerDNS sources injected into shared `hostX`. P1 localized the required authenticated source to the dnsdist role, retained explicit Lua service startup and checked runtime before DNAT. Old repository files remaining in Git do not mean the template still consumes them.
+
+**Operational Consequence:** Track source consumption, installed provenance and behavior separately. A narrow working exception is not a platform-wide selector, an exact-version reconstruction guarantee, or permanent security approval. Keep P2/P3 distinct.
+
+**Related:** TASK-0068, TASK-0069, [PHP/P1 checkpoint](../development/platform-hardening-checkpoint-p1.md)
+
+---
+
+## KB-0031 - Acceptance Does Not Transfer Across Changed Execution Paths
+
+**Date:** 2026-12-17 (record date)
+
+**Category:** Engineering Observation
+
+**Summary:** The committed PHP/nginx predecessor passed real Type 2 HTTP authorization checks. The later DS JSON publisher was validated in CLI/detached conditions but was not installed in that FPM path. Similarly, a read-only platform-DNS baseline does not establish authorized DS writes or a complete DNSSEC chain.
+
+**Operational Consequence:** Preserve successful earlier evidence without using it to close a later changed component's acceptance gates. Record direct transcripts, review summaries and master-only reports at their actual confidence level; revalidate current release/governance state only when needed for that operation.
+
+**Related:** TASK-0063, TASK-0067, TASK-0070, [PHP/P1 checkpoint](../development/platform-hardening-checkpoint-p1.md)
 
 ---
 

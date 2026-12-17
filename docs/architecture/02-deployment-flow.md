@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-09-01
+**Last Updated:** 2026-12-17
 
 ---
 
@@ -77,6 +77,20 @@ The repository contains source templates with placeholders such as:
 ```
 
 The publication workflow renders these values and uploads the branch contents to the associated S3 bucket. The rendered S3 copy, not the source template with unresolved placeholders, is the normal CloudFormation entry point.
+
+The captured workflow uses unrestricted `on: push`, with no documentation path
+filter. Non-main branches select `DESTINATION_BUCKET-<branch>`; main selects the
+base bucket. The sync action uses `--follow-symlinks --delete` and excludes Git
+metadata/workflow paths, not code or tests. Even a documentation commit can
+republish the complete committed tree. A local commit does not itself trigger
+that remote workflow. A normal push may do so; existing EC2 instances are not
+updated directly by this YAML.
+
+The current DS source changes must not enter that deployment path accidentally.
+See the [project audit](../development/project-audit-publication-2026-12-17.md)
+for the isolated documentation checkpoint, remaining release-control work and
+limits of one-commit `[skip actions]` use. Skipping that workflow leaves S3 at its
+previous contents; it does not make S3 equal to the newly published Git commit.
 
 A deployment therefore depends on alignment among:
 
@@ -172,6 +186,23 @@ UserData runs under `cloud-init`. Any failure in these scripts makes the interna
 - setting the host name to the lab domain.
 
 The host netplan currently contains prepared IPv4 and IPv6 routes for a larger design capacity than the 64-group orchestrator limit. Per-group LXD networks are created later only for the selected group count.
+
+---
+
+## Hardening Branch Controls - Recorded December 2026
+
+On `nico-php-hardening` at the recorded P1 base, host PHP installation/validation
+and per-group nginx authorization are hardened, with bounded HTTP checks. The
+later Type 2 baseline confirms the predecessor's package/runtime and expected
+401/200/404 behavior; it does not validate the uninstalled DS JSON path in FPM.
+See the [PHP/P1 checkpoint](../development/platform-hardening-checkpoint-p1.md).
+
+The generic shared `hostX` no longer consumes the three old PowerDNS sources.
+The vendor dnsdist exception is prepared only in the dedicated dnsdist role.
+Its lifecycle installs the explicit persistent Lua service configuration and
+validates active service/listeners/provenance before publishing DNAT. No full
+maintenance routing matrix is added to ordinary deployment. This is a scoped
+branch update, not new OS support or a rewrite of the high-level lifecycle.
 
 ---
 

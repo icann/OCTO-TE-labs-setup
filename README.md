@@ -2,6 +2,10 @@
 
 # OCTO-TE Labs
 
+**Status:** In Review
+
+**Last Updated:** 2026-12-17
+
 OCTO-TE Labs is the laboratory deployment platform used by the ICANN Office of the CTO (OCTO) Technical Engagement team for hands-on DNS, DNSSEC, routing, Anycast, and RPKI training.
 
 The platform uses AWS CloudFormation to provision a dual-stack EC2 host and supporting AWS resources. The EC2 host then runs the platform services and one isolated LXD environment per participant group.
@@ -11,9 +15,29 @@ The engineering handbook is available under [`docs/`](docs/README.md). Participa
 > [!IMPORTANT]
 > A CloudFormation stack reaching `CREATE_COMPLETE` means that AWS resource creation completed. It does not mean that the installation inside the EC2 instance completed. Always verify `cloud-init` before using the lab.
 
+## Branch and publication boundary - 2026-12-17
+
+> [!WARNING]
+> This documentation cut describes `nico-php-hardening` at baseline
+> `aefcca91c0a95cd3e63a2ab741af6e059a838a5f` and a separate, uncommitted DS
+> candidate through DS-1B.4. The candidate has passed the recorded offline and
+> detached checks, not live activation. Its Type 2 web renderer already selects
+> the new PHP publisher, but no operational registry/queue provisioning or
+> replacement of the legacy cron writers is wired into deployment. Deploying
+> those worktree changes as-is can make DS submissions unavailable.
+
+The proposed publication is **documentation only**. The two modified runtime
+files and eleven new runtime/test files remain local; a documentation commit is
+not publication or approval of that candidate. Historical implementation reviews
+may refer to those unpublished paths. Read the
+[project audit and publication boundary](docs/development/project-audit-publication-2026-12-17.md)
+and [DS checkpoint](docs/development/ds-hardening-checkpoint-ds1b4.md) first.
+The original DS reviews remain historical evidence, not current deployment commands.
+
 ## Current verification scope
 
-The current DNS baseline has been validated with:
+The previously recorded platform DNS baseline has been validated with the
+conditions below; these observations do not certify the uncommitted DS candidate:
 
 - Lab Type 1 (resolver practice);
 - Lab Type 2 (full DNS practice);
@@ -382,7 +406,23 @@ The current internal IPv6 plan uses the fixed ULA prefix `fd89:59e0`. Restoratio
 
 # Repository publication and forks
 
-The repository workflow renders placeholders in `lab-ec2.yaml` and configuration files, then publishes the branch contents to S3. A fork must provide the required GitHub Actions secrets and variables, including:
+The captured `.github/workflows/sync_to_s3.yml` runs on `push` without a branch
+or path filter. It renders `lab-ec2.yaml` and configuration placeholders, then
+synchronizes the checked-out branch tree to S3 using `--follow-symlinks --delete`.
+A docs-only push is therefore not automatically a docs-only S3 publication.
+It does not directly run CloudFormation or update an existing EC2 instance, but
+it can change the artifacts consumed by future installations.
+
+For this one documentation checkpoint, the reviewed local publication helper
+uses an explicit documentation allowlist, an ordinary fast-forward push only to
+`nico-php-hardening`, and `[skip actions]` in its sole new commit. This suppresses
+the captured push-triggered Actions workflow; it is not a permanent release
+control or a guarantee about external webhooks. Required skipped checks can
+remain pending. Do not bypass repository rules, force-push, or include candidate
+runtime files to make publication succeed. Separate durable source/release
+publication controls remain TASK-0071.
+
+A fork must provide the required GitHub Actions secrets and variables, including:
 
 - AWS credentials for publication;
 - destination bucket;
@@ -390,6 +430,11 @@ The repository workflow renders placeholders in `lab-ec2.yaml` and configuration
 - parent DNS zone;
 - participant instructions URL;
 - VPN values used by routing profiles.
+
+The workflow currently reads `VPNPRIVATEKEY` from repository **variables**, not
+from the `secrets` context, and substitutes it into an artifact. This is an
+unresolved publication/secret-handling issue, not a recommended secret-storage
+pattern. The export's redactions do not sanitize Git or S3.
 
 The parent Route 53 zone must already be DNSSEC signed. Its KMS key and parent-zone signing configuration are external prerequisites; the current lab template does not create or configure them.
 

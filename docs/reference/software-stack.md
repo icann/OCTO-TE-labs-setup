@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-12-09
+**Last Updated:** 2026-12-17
 
 ---
 
@@ -71,11 +71,34 @@ The host also applies the project sysctl profile and creates swap when none exis
 | dnsdist | public DNS frontend |
 | BIND utilities | `dig`, `named-checkconf`, `named-checkzone`, DNSSEC tools |
 | Knot utilities | additional DNS troubleshooting tools |
-| PowerDNS repositories | package sources prepared in `hostX` |
+| PowerDNS vendor source | P1 scopes the dnsdist exception to its dedicated container; no longer injected into shared `hostX` on the hardening branch |
 | CZ.NIC repository | Knot package source |
 | ISC BIND PPA | BIND package source |
 
 Participant DNS daemons are installed by `do-dns-lab.sh`, not by the base platform deployment alone.
+
+---
+
+# Recorded PHP and DNSdist Revisions - Hardening Branch
+
+These are historical observations for `nico-php-hardening`, not a universal
+platform selector, latest-version recommendation or fresh security assessment:
+
+| Component | Recorded implementation / result |
+|---|---|
+| PHP | Type 2 baseline: 8.3.6-0ubuntu0.24.04.14 packages; active runtime and nginx authorization checks passed |
+| PHP HTTP validation | Existing connect/request limits 3 s / 10 s; fail-fast, not fixed sleeps |
+| dnsdist policy | Ubuntu 24.04 / Noble / amd64, series 2.1 in `configs/dnsdist/package-source.env` |
+| dnsdist package | Observed `2.1.4-1pdns.ubuntu24.04`; no permanent exact-revision hold |
+| dnsdist configuration | Packaged systemd service plus `10-octo-te-lua.conf`; explicit `-C /etc/dnsdist/dnsdist.conf` |
+| dnsdist provenance | Component policy under `/etc/octo-te/`; installation record under `/var/lib/octo-te/` |
+
+Old `configs/apt/auth-49`, `rec-52` and `dnsdist-19` files remain but P1 stops
+consuming them in shared template preparation. The installer uses authenticated
+metadata and a scoped key and does not silently switch source/series on failure.
+This does not remove all third-party repositories or resolve other dependency debt.
+See the [PHP/P1 checkpoint](../development/platform-hardening-checkpoint-p1.md)
+for exact paths, evidence classifications and remaining live DS acceptance.
 
 ---
 
@@ -217,10 +240,13 @@ This creates two separate reproducibility risks:
 
 ## Current implementation boundary
 
-The sources described above remain the current implementation. Dependencies
-can still resolve to different revisions across deployments. This documentation
-update does not remove any repository, change dnsdist, migrate Ubuntu, or
-replace the existing PHP and identity security controls.
+The branch-specific P1 implementation above supersedes the earlier description
+of mandatory PowerDNS repositories in shared `hostX`. Dependencies may still
+resolve to different revisions across deployments. This documentation batch
+changes no installation source itself; it records the already implemented narrow
+exception. The platform-wide P2 selector and P3 report remain pending, as does
+any new Ubuntu migration. PHP and identity security controls are not replaced
+by policy wording.
 
 ## Target policy: distribution first, explicit exceptions
 
@@ -244,8 +270,9 @@ artifact pins until a tested policy migration replaces them.
 
 The [implementation plan](../development/platform-portability-plan.md) separates
 immediate dnsdist source remediation, central policy consumers, and reporting.
-It records the observed Type 1 timings and the failed Type 2 source-resolution
-attempt without treating the failed attempt as readiness evidence.
+It retains the failed Type 2 attempt and later successful P1 baseline separately;
+neither historical revisions nor fixture timings establish current security or
+a performance improvement.
 
 ---
 # Runtime Validation
@@ -297,4 +324,4 @@ Exact commands can fail before the corresponding exercise package is installed o
 
 **Current Status:** In Review
 
-**Next Review:** After ADR-0005 review and the scoped dnsdist source validation.
+**Next Review:** ADR-0005 governance, P2/P3 implementation and complete DS runtime acceptance; do not repeat recorded P1 checks merely for documentation.

@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-09-01
+**Last Updated:** 2026-12-17
 
 ---
 
@@ -94,9 +94,53 @@ Detailed principles are in [`architecture/ENGINEERING-PRINCIPLES.md`](architectu
 
 ---
 
+# Project Capture and Publication Review - 2026-12-17
+
+The [project audit and publication boundary](development/project-audit-publication-2026-12-17.md)
+compares the full captured worktree with its recorded HEAD object inventory,
+records observed public branch identifiers, and identifies the remaining
+cross-branch comparison limit. It includes the root README and the captured
+push-to-S3 workflow. This is a static review, not runtime acceptance or a release.
+
+---
+
+# DS Workstream Checkpoint - 2026-12-17
+
+Start with [DS hardening through DS-1B.4](development/ds-hardening-checkpoint-ds1b4.md)
+for the current branch-local candidate, operator evidence and remaining gates.
+The actual export contains `engineering-log.md` and `engineering-backlog.md`;
+no parallel `session-log.md` or `backlog.md` is introduced.
+
+On `nico-php-hardening`, the candidate is implemented and its planned offline/
+detached checks are recorded. It is not a live DS remediation or a release.
+The full docs capture identifies base
+`aefcca91c0a95cd3e63a2ab741af6e059a838a5f` and eighteen pending paths before
+DOC-DS-1. The documentation batch intentionally expands that scope without
+changing code, runtime configuration or the five historical reviews.
+
+Keep `nico`, its PR, `main` and `nico-auth` unchanged. The immediate DS work is
+durable enqueue/admission design, not another repeat of successful tests. The
+historical implementation baseline below remains useful within its dated scope;
+it does not certify the new DS write path or current remote/service state.
+
+---
+
+# PHP/P1 and Adjacent Workstream Checkpoint
+
+The [PHP/P1 checkpoint](development/platform-hardening-checkpoint-p1.md) records
+the committed predecessor to DS, later Type 2/runtime evidence, DOC-DS-1 local
+application and historical identity/publication handoff boundaries. P1 is not
+fully accepted for live DS operations, and P2/P3 remain planned. DOC-DS-2 closes
+these documentary gaps without claiming current remote state or release approval.
+
+---
+
 # Current Verified Implementation Baseline
 
-The Handbook baseline was reconciled on 2026-08-31. This update extends the verified current-state baseline through implementation commit `dc719a4` and deployment tests completed on 2026-09-01.
+The historical Handbook baseline was reconciled on 2026-08-31 and extended
+through implementation commit `dc719a4` with deployment tests completed on
+2026-09-01. DOC-DS-1 records the later DS candidate separately; it does not
+re-run or extend every baseline claim to December.
 
 The verified baseline includes:
 
@@ -166,6 +210,7 @@ Routing profiles, RPKI profiles, higher group counts, NAT64 lifecycle, WebSSH ac
 |---|---|
 | ADR-0001 - Architecture-Driven Engineering | In Review |
 | ADR-0002 - Shared DNS Service Separation | In Review |
+| [ADR-0005 - Portable Platform and Dependency Policy](decisions/ADR-0005-portable-platform-and-dependency-policy.md) | In Review; separate policy workstream |
 
 ## Future Design
 
@@ -185,6 +230,10 @@ Routing profiles, RPKI profiles, higher group counts, NAT64 lifecycle, WebSSH ac
 | Roadmap | In Review |
 | Immediate To-do | In Review |
 | Ideas | Draft |
+| [DS hardening checkpoint](development/ds-hardening-checkpoint-ds1b4.md) | In Review; no live activation approval |
+| [DS sub-batch reviews](development/README.md) | In Review; unchanged historical evidence |
+| [Platform portability plan](development/platform-portability-plan.md) | In Review; P1 progress and remaining DS/P2/P3 acceptance distinguished |
+| [PHP/P1 checkpoint](development/platform-hardening-checkpoint-p1.md) | In Review; committed baseline, runtime evidence and handoff limitations |
 | Deployment Flow Diagram | In Review |
 | Network Topology Diagram | In Review |
 
@@ -260,4 +309,4 @@ The Handbook intentionally distinguishes:
 
 **Current Status:** In Review
 
-**Next Review:** After the deployment and security hardening phase begins and the first resulting implementation changes are reconciled.
+**Next Review:** DS enqueue/admission contract and its scoped implementation; documentation governance and runtime activation remain separate.

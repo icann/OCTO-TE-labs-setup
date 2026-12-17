@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-09-01
+**Last Updated:** 2026-12-17
 
 ---
 
@@ -235,7 +235,27 @@ This option was validated independently of Lab Type selection with three-group T
 - start authoritative backends before `dnsdist`;
 - stop `dnsdist` before authoritative backends.
 
-The current `start_all()` contains a likely implementation error: both the resolver and authoritative branches call a generic `start_student_servers` name rather than the verified specific functions used during `deploy()`. This path requires dedicated regression testing before being considered fully reliable.
+Static inspection of the captured `setup-lab.sh` confirms that both resolver and
+authoritative branches in `start_all()` call `start_student_servers`; no such
+function is defined by the supplied modules. The deployment path instead uses
+`start_student_resolvers` and `start_student_auth`. Also, `stop_all()` stops
+nginx and WebSSH, while `start_all()` contains no corresponding `start_nginx` or
+`start_webssh` calls. Therefore these actions are not a verified symmetric
+stop/start pair. BUG-0044 covers both issues; no lifecycle code was changed or
+runtime restart attempted for this documentation review.
+
+---
+
+# Candidate DS Deployment Boundary
+
+The local DS candidate changes `create_web_content()` for Type 2 to install the
+new PHP helpers, but `configure_cron()` still selects three legacy Perl writers.
+No call to the detached `ds_provision.py` or new Python worker is present in the
+captured deployment scripts. The local code can therefore not be treated as an
+operationally integrated DS path. The documentation-only publication excludes
+those runtime changes; it is not a deployment of the detached libraries.
+See the [DS checkpoint](../development/ds-hardening-checkpoint-ds1b4.md) and
+[project audit](../development/project-audit-publication-2026-12-17.md).
 
 ---
 

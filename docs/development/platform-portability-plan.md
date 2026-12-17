@@ -2,11 +2,11 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-12-09
+**Last Updated:** 2026-12-17
 
 **Decision:** [ADR-0005](../decisions/ADR-0005-portable-platform-and-dependency-policy.md)
 
-## 1. Starting checkpoint
+## 1. Original starting checkpoint - 2026-12-09
 
 The operator-confirmed hotfix branch is `nico-php-hardening` at `4d6bc7f`.
 The PHP hotfix and bounded HTTP checks were published and their candidate
@@ -18,9 +18,26 @@ on unavailable PowerDNS repository metadata before the Type 2 DS tests.
 Do not rerun the full deployment, erase the instance, or bypass APT signature
 validation just to investigate the source failure.
 
+## 1.1 Recorded progress through 2026-12-17
+
+The starting checkpoint above is historical, not the next action. Later P0/P1
+commits lead to `aefcca91c0a95cd3e63a2ab741af6e059a838a5f`; the original failed
+Type 2 attempt was followed by successful P1 integration and a new three-group
+Type 2 baseline. Do not rerun the failed deployment or assume its preserved
+instance is the current test target. See the
+[PHP/P1 checkpoint](platform-hardening-checkpoint-p1.md) for source attribution,
+versions, recorded checks and the separate uncommitted DS candidate.
+
+| Stage | Recorded status | Remaining boundary |
+|---|---|---|
+| P0 | Policy documents present; master records commit `8e7a0fc` | ADR-0005 remains In Review; central consumers not implemented |
+| P1 source/startup | Component exception implemented at the branch base; installation/persistent Lua and fresh Type 2 checks recorded | Not full live DS add/delete/cross-group acceptance |
+| P2 | Planned | Central platform policy and consumers not delivered |
+| P3 | Planned | Integrated reporting/freshness/timing not delivered |
+
 ## 2. Incremental batches
 
-### P0 - Record policy (this batch)
+### P0 - Record policy (historical batch)
 
 Files:
 
@@ -30,13 +47,15 @@ Files:
 - `docs/reference/software-stack.md` (policy section and review boundary)
 
 No installation, network, runtime, CloudFormation, package, or service change.
-The source-policy design is documented, not implemented. ADR-0003 and
+The platform-wide source-policy design remains documented, not implemented;
+the later P1 exception is narrower. ADR-0003 and
 ADR-0004 remain reserved for their existing identity workstream decisions;
 this branch must not reuse their numbers.
 
 ### P1 - Resolve the necessary dnsdist dependency
 
-First obtain local evidence without editing sources or installing packages:
+The original investigation required the following evidence (retain this as
+historical criteria, not a request to repeat completed checks):
 
 - actual OS and architecture inside preserved `hostX`;
 - cached APT candidates, origins, priorities, and available revisions;
@@ -48,9 +67,9 @@ fresh or that a candidate is secure. Check fresh authenticated metadata
 before approving installation. A host's package candidate or subscription
 status is not sufficient evidence for a container.
 
-USN-8037-1 lists a Noble dnsdist fix through ESM Apps. This is one concrete
-reason to check effective coverage rather than automatically installing the
-base Noble package; it is not an exhaustive list of current advisories:
+The 2026-12-09 policy review referenced USN-8037-1 for Noble dnsdist through
+ESM Apps as a reason to check effective coverage. This is a historical reference,
+not a refreshed or exhaustive security-advisory assessment in this update:
 https://ubuntu.com/security/notices/USN-8037-1
 
 If the Ubuntu source meets requirements, prefer it. Otherwise document a
@@ -63,16 +82,22 @@ The likely code touchpoints to audit are `scripts/setup-containers.sh`,
 This is an investigation list, not an approved patch-file list. Define the
 exact implementation scope after examining the checkout.
 
-P1 acceptance:
+P1 acceptance reconciliation (not an undifferentiated full PASS):
 
-- [ ] Keep dnsdist as the platform's public dispatcher.
-- [ ] Remove mandatory unused PowerDNS sources only after consumer review.
-- [ ] Install from an available, authenticated, security-reviewed source.
-- [ ] Verify the actual generated configuration with the selected binary.
-- [ ] Test UDP/TCP, intended IPv4/IPv6, group routing, and parent DS routing.
-- [ ] Preserve PHP authorization and the bounded validation behavior.
-- [ ] Complete Type 2 DS add/delete and cross-group authorization tests.
-- [ ] Record timings and avoid repeated full deployments during diagnosis.
+| Original criterion | Recorded result | Qualification |
+|---|---|---|
+| Preserve public dispatcher | Implemented and observed in Type 2 baseline | No replacement DNS product |
+| Remove unnecessary shared sources | P1 stops consuming all three in `hostX` | Old source files remain in Git; source/lifecycle evidence is not fresh inventory of every host |
+| Select authenticated source | Recorded vendor exception and installed revision | Historical review/transaction, not a current vulnerability or availability assessment |
+| Validate generated Lua | Explicit configuration and packaged service tested | Lua preserved, not YAML migration |
+| Routing/transports | 220-query isolated matrix recorded; internal 14-query baseline; external seven-check result in master | Different evidence scopes; no live DS-write acceptance inferred |
+| Preserve PHP authorization | Type 2 baseline records expected 401/200/404 results and bounded validator | Predecessor, not new DS FPM integration |
+| Type 2 DS add/delete and cross-group requests | Pending under BUG-0048 and TASK-0063 through TASK-0067 | Do not close P1 end-to-end acceptance |
+| Timing | Measurements retained | No comparable before/after overhead or savings established |
+
+The [PHP/P1 checkpoint](platform-hardening-checkpoint-p1.md) identifies direct
+transcripts versus review/handoff-only statements. Successful prior conditions
+need not be repeated simply to continue documentation.
 
 ### P2 - Centralize platform and component exceptions
 
@@ -134,6 +159,13 @@ guarantees. No additional benchmark was run to produce this document.
 | PHP/nginx validator repeat, bounded HTTP | 0.229 s | Single warm runtime sample; not proof of a speed improvement |
 | Failed Type 2 attempt, user-data to failure | 332.164 s | Failure, not LAB readiness |
 | Same failed attempt, final uptime | 350.670 s | Includes boot; not comparable to a successful ready state |
+| Later successful Type 2 P1 baseline, 3 groups, instructions NO | 823.860 s | Boot to cloud-init; not comparable causally with Type 1 |
+| Same Type 2 run, UserData | 805.184 s | Nested within boot-to-completion |
+| Same Type 2 dnsdist source refresh / installation | 3 s / 12 s | Nested within the deployment, not additional elapsed time |
+
+The later values are from the Type 2 baseline transcript recorded in the
+[PHP/P1 checkpoint](platform-hardening-checkpoint-p1.md). They do not prove a
+performance improvement or a bounded deployment delta.
 
 The successful Type 1 run is dated 2026-12-08 in the supplied cloud-init log.
 The repository failure is dated 2026-12-09. No equivalently configured
@@ -145,9 +177,11 @@ Keep the PHP hotfix commits, P0 documentation, P1 source remediation, and P2
 policy consumers separate. Do not merge unfinished Foundation 1B into stable
 `nico` to solve this repository problem.
 
-The documentation batch is intended for the clean `nico-php-hardening`
-worktree at the recorded checkpoint. Validate and review it before commit;
-no applicator may stage, commit, push, or alter the neighboring worktree.
+The original P0 batch targeted a then-clean worktree. It is not an instruction
+to clean the current uncommitted DS/documentation work. DOC-DS-1 has now been
+applied locally; DOC-DS-2 requires that exact thirty-path state and declares
+its own transition to thirty-four. No applicator may stage, commit, push or
+alter the neighboring worktree.
 
 Only after P1 restores the necessary dependencies and Type 2 tests pass
 should the completed release candidate proceed to stable integration.

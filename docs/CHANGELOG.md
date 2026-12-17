@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-09-01
+**Last Updated:** 2026-12-17
 
 ---
 
@@ -15,6 +15,84 @@ Routine wording, spelling, or formatting changes do not normally require an entr
 ---
 
 # Version History
+
+## 2026-12-17 - DOC-DS-3 Project Capture and Publication Boundary
+
+**Status:** In Review; documentation-only, no release or runtime activation.
+
+Recorded the operator's successful DOC-DS-2 application (34 pending paths) and
+reviewed the full sanitized project capture. Added the root README's missing DS
+candidate warning, documented unrestricted push-to-S3 behavior and a docs-only
+publication boundary, and clarified the incomplete `start_all` web-service path.
+The existing critical WebSSH, bootstrap-credential, routing, DS and durability
+findings remain open. Added S-0010 and publication/comparison tasks without
+rewriting the five original DS reviews or S-0001 through S-0009.
+
+Public hardening ref and local HEAD match in the supplied `ls-remote` capture;
+complete current `main`/`nico`/`nico-auth` tree comparison was not obtained.
+No statement of complete cross-branch parity, secret-free history or live safety
+is made. DOC-DS-3 prepares ten Markdown replacements and one addition, producing
+38 pending paths. Its application and any later documentation-only commit/push
+must be evidenced separately. No source/workflow change or DS rerun is included.
+
+---
+
+## 2026-12-17 - DOC-DS-2 Pre-DS Continuity Reconciliation
+
+**Status:** In Review; documentation-only candidate, not a release.
+
+Recorded the operator's successful DOC-DS-1 local application and completed
+TASK-0060 within its documentary scope. Added a PHP/P1 checkpoint distinguishing
+committed hardening, direct runtime evidence, handoff-only publication/identity
+statements and the uninstalled DS candidate. Reconciled the living P0-P3 plan
+and software reference: P1 source/startup is implemented, old source files are
+not consumed by shared `hostX`, and live DS acceptance plus P2/P3 remain open.
+
+Added S-0009, KB-0030/0031 and separate follow-up tracking TASK-0068 through
+TASK-0070. No ADR is allocated or imported. Original DS reviews, earlier log
+entries, tested code and runtime configuration remain unchanged. No package
+availability/security assessment, remote publication check or DS suite was run.
+
+Scope: thirteen existing Markdown replacements and one new checkpoint; exact
+thirty-path DOC-DS-1 input to expected thirty-four pending paths. Application of
+DOC-DS-2 is not claimed until the operator supplies its result. Document review,
+stable promotion and runtime acceptance remain separate.
+
+---
+
+## 2026-12-17 - DOC-DS-1: DS Candidate Evidence Through DS-1B.4
+
+### Audited source and scope
+
+- Reconciled against the operator's full 49-Markdown export and repository-state
+  capture at `2026-12-17T22:01:09Z`, not reconstructed file names or an old master.
+- Updated eleven existing Markdown files and added the
+  [DS hardening checkpoint](development/ds-hardening-checkpoint-ds1b4.md).
+- Preserved all eighteen previous candidate paths, including the five DS reviews.
+  Expected local pending scope after application: thirty paths; no commit or
+  publication is implied by this changelog entry.
+
+### Recorded evidence and boundaries
+
+- Added Engineering Log S-0008 and Knowledge Base KB-0025 through KB-0029.
+- Tracked the open remediation as BUG-0048 and TASK-0060 through TASK-0067,
+  distinguishing completed offline evidence from unaccepted live operation.
+- Indexed existing DS reviews and the existing platform policy/plan without
+  creating a new ADR or changing reserved identity-workstream identifiers.
+- Clarified legacy cron/TSIG/BIND descriptions and candidate versus live DS state
+  in DNS capabilities, platform services and the implementation snapshot.
+- Recorded DS-1B.4's split-platform result: 38 Python/filesystem methods and
+  16 subcases on Mac; two PHP 8.3 generated-context methods on EC2 with distinct
+  producer/worker identities. No aggregate coverage or deployment-time claim.
+
+### Still open
+
+Durable enqueue/admission, real nginx/PHP-FPM, installed lifecycle/promotion,
+executor containment/reconciliation, per-deployment TSIG and all-writer migration,
+CDS ordering, crash/reversible DNS acceptance and comparable cost measurement.
+This is documentation only, In Review, with no deployment or release approval.
+
+---
 
 ## 2026-09-01 - Integrated Instructions and Deployment UX
 

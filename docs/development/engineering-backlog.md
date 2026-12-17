@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-09-01
+**Last Updated:** 2026-12-17
 
 ---
 
@@ -53,7 +53,12 @@ The agreed engineering sequence is:
 3. recover and validate routing and RPKI profiles;
 4. advance capability-driven orchestration design.
 
-The baseline technical review remains tracked under `TASK-0026` and can proceed in parallel with hardening. A production-blocking defect can temporarily override this sequence.
+The baseline technical review remains tracked under `TASK-0026`. Within the
+current branch, the active DS remediation is BUG-0048; its next step is
+TASK-0062 after the documentary reconciliation; DOC-DS-1 local application
+is confirmed under TASK-0060. This does not close the earlier
+WebSSH/credential findings or reorder the independent identity workstream.
+A production-blocking defect can temporarily override the overall sequence.
 
 ---
 
@@ -115,13 +120,59 @@ EPIC-001 completes when:
 | TD-0040 | Technical Debt | High | Planned | Prevent passwords, VPN values, and other secrets from being printed to deployment logs. |
 | IMP-0040 | Improvement | Medium | Planned | Define a least-privilege and exposure review for every public port and service. |
 
+## Group DS Hardening - Branch-Local Candidate
+
+This workstream is active on `nico-php-hardening`. The earlier WebSSH/credential
+priorities remain separate; their status is not closed or revalidated here.
+Candidate checks and live acceptance are distinct. The five original reviews
+remain unchanged; later evidence is consolidated in the
+[DS checkpoint](ds-hardening-checkpoint-ds1b4.md).
+
+| Item | Type | Priority | Status | Description |
+|---|---|---:|---|---|
+| BUG-0048 | Bug | Critical | In Progress | Remediate group-DS request/consumer authorization and coordinated writer trust boundaries; DS-1A through DS-1B.4 are inactive candidates, not a completed live fix. |
+| TASK-0060 | Documentation | High | Completed | DOC-DS-1 applied locally: 11 Markdown replacements, 1 addition, 30 pending paths, previous candidate inputs preserved; no Git publication. Document approval remains TASK-0026. |
+| TASK-0061 | Validation | High | Completed | Record the planned DS-1A through DS-1B.4 offline/detached conditions and their explicit limits; this completed task is not runtime approval. |
+| TASK-0062 | Design | High | Planned | Define durable enqueue acknowledgments, uncertainty windows, occupancy/byte limits, saturation, stale staging, retained-ID capacity and blocked-group feedback. Next DS design step. |
+| TASK-0063 | Validation | High | Planned | Prove actual nginx authorization/FPM routing, session persistence, identities, permissions and namespace behavior for the candidate. |
+| TASK-0064 | Lifecycle | High | Planned | Implement safe installed registry/context/state provisioning, promotion/rollback and generation retirement without clearing replay history or uncertain gates. |
+| TASK-0065 | Execution | High | Planned | Provide bounded DNS execution, child-process containment and privileged reconciliation of uncertain operations. |
+| TASK-0066 | Security | Critical | Planned | Provision TSIG once per deployment, restrict BIND grants to exact group apices/type DS, migrate all three legacy writers and define explicit teaching CDS trust/manual ordering. |
+| TASK-0067 | Validation | High | Blocked | Complete integrated process-crash/recovery and reversible DNS acceptance, then comparable deployment/recurring-cost measurements; depends on TASK-0062 through TASK-0066. |
+
+No gate is closed by directory creation or a PASS outside its test boundary.
+No fixed identity 33, permissions change, queue capacity policy or new ADR is
+approved by this table. Maintenance regression suites must not enter normal
+deployment execution. Keep P2/P3 portability, routing and scale work separate.
+
+## Committed PHP/P1 Baseline and Separate Follow-up
+
+The [PHP/P1 checkpoint](platform-hardening-checkpoint-p1.md) records the
+committed predecessor and scope-limited runtime evidence. P1 source/startup
+and platform-DNS checks passed; the original live DS criterion is still covered
+by BUG-0048/TASK-0063 through TASK-0067, not silently closed. These results do
+not resolve BUG-0040/0041, general dependency reproducibility, or identity cutover.
+
+| Item | Type | Priority | Status | Description |
+|---|---|---:|---|---|
+| TASK-0068 | Platform | High | Planned | Implement P2 central platform/dependency selection and real consumers; preserve reviewed exceptions and unsupported-platform failures. No Ubuntu migration accepted. |
+| TASK-0069 | Reporting | Medium | Planned | Implement P3 integrity/freshness/timing integration without importing unfinished identity code or rerunning collected checks. |
+| TASK-0070 | Review | High | Planned | Before stable promotion, verify current PR/branch protection, intended tree, publishing destination, backups and permissions; master handoff is not present remote state. |
+| TASK-0071 | Publication | High | Planned | Separate review/source pushes from deployment-artifact synchronization; review unrestricted push, mutable action reference, credential injection and S3 delete behavior. The one-time docs-only skip is not a permanent release control. |
+| TASK-0072 | Review | High | Planned | Obtain and compare exact trees for the observed `main`, `nico` and `nico-auth` SHAs before merge/promotion; this audit has ref IDs, not a complete cross-branch content diff. |
+| TASK-0073 | Documentation | High | In Progress | Reconcile root README/publication and orchestrator gaps from the 2026-12-17 sanitized project capture; apply DOC-DS-3 and publish only reviewed Markdown after exact-state and remote checks. No runtime acceptance implied. |
+
+Identity Foundation and ADR-0003/0004 remain separate `nico-auth` handoff work;
+no final automatic Foundation 1B PASS or current local-tree state was verified
+by this batch. Keep their identifiers reserved and source history intact.
+
 ## Lifecycle and Cleanup
 
 | Item | Type | Priority | Status | Description |
 |---|---|---:|---|---|
 | BUG-0042 | Bug | High | Planned | Fix NAT64 teardown: remove invalid `tayga --rmmod`, test interface existence, and make repeated cleanup safe. |
 | BUG-0043 | Bug | High | Planned | Make iptables add/delete operations idempotent and resolve legacy/nftables ambiguity. |
-| BUG-0044 | Bug | High | Planned | Correct and regression-test `start_all()` function calls for resolver and authoritative roles. |
+| BUG-0044 | Bug | High | Planned | Correct and regression-test `start_all()` resolver/authoritative function names and its missing nginx/WebSSH restart calls; the captured stop/start paths are not symmetric. |
 | BUG-0045 | Bug | Medium | Planned | Condition `grpN` delegation generation on the presence of participant authoritative capability or explicitly redesign the delegation behavior. |
 | BUG-0046 | Bug | Low | Planned | Resolve the historical `-d` option and implement a correct `--help`/usage path. |
 | IMP-0041 | Improvement | Medium | Planned | Make NAT64/DNS64 an explicit capability rather than an unconditional platform service. |
@@ -231,4 +282,4 @@ The original implementation demonstrated more than 100 complete groups and more 
 
 **Current Status:** In Review
 
-**Next Review:** After the first hardening implementation batch and after each subsequent capacity or routing milestone.
+**Next Review:** DOC-DS-3 local application and scoped documentary publication (TASK-0073), then enqueue/admission design (TASK-0062). Runtime, cross-branch and governance gates remain separate.

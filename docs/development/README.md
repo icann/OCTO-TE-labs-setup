@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-08-31
+**Last Updated:** 2026-12-17
 
 ---
 
@@ -23,6 +23,15 @@ These documents describe activity and intent. Durable technical lessons belong i
 | [`roadmap.md`](roadmap.md) | Strategic sequence and milestone outcomes |
 | [`todo.md`](todo.md) | Short-lived immediate tasks and checks |
 | [`ideas.md`](ideas.md) | Uncommitted ideas that may later become backlog items or designs |
+| [`project-audit-publication-2026-12-17.md`](project-audit-publication-2026-12-17.md) | Full worktree capture review, public-ref provenance and docs-only publication boundary |
+| [`platform-portability-plan.md`]| [`platform-portability-plan.md`](platform-portability-plan.md) | P0/P1 progress reconciled; original live-DS condition and P2/P3 remain open |
+| [`platform-hardening-checkpoint-p1.md`](platform-hardening-checkpoint-p1.md) | Committed PHP/P1 predecessor, runtime evidence, DOC-DS-1 closure and adjacent handoff limits |
+| [`ds-hardening-checkpoint-ds1b4.md`](ds-hardening-checkpoint-ds1b4.md) | Current DS entry point through DS-1B.4: candidate, evidence, runtime gates and repository boundary |
+| [`ds-portal-boundary-ds1a.md`](ds-portal-boundary-ds1a.md) | Historical DS-1A request-boundary review; transport superseded in source by DS-1B.3 |
+| [`ds-consumer-contract-ds1b1.md`](ds-consumer-contract-ds1b1.md) | Historical DS-1B.1 contract/compiler review |
+| [`ds-queue-worker-ds1b2.md`](ds-queue-worker-ds1b2.md) | Historical DS-1B.2 queue/worker review, including applicator v2 |
+| [`ds-portal-queue-ds1b3.md`](ds-portal-queue-ds1b3.md) | Historical DS-1B.3 producer/interoperability review |
+| [`ds-provisioning-ds1b4.md`](ds-provisioning-ds1b4.md) | Historical DS-1B.4 detached provisioning review |
 
 ---
 
@@ -61,7 +70,16 @@ The current sequence is:
 3. routing/RPKI recovery;
 4. capability-driven platform evolution.
 
-The Handbook reconciliation is complete. Technical review and approval decisions for baseline documents continue under `TASK-0026` while hardening begins.
+The August/September baseline reconciliation is historical. The current DS work
+on `nico-php-hardening` has implemented candidate building blocks through
+DS-1B.4 and completed their planned offline/detached checks. It has not migrated
+the live DS path. Read the DS checkpoint before acting on older pending-test
+statements. DOC-DS-1 local application is complete under `TASK-0060`; technical
+document approval remains separate under `TASK-0026`. The PHP/P1 checkpoint
+records the preceding committed work; durable enqueue/admission design is the
+next DS step. DOC-DS-2 local application is also confirmed by the operator.
+The project audit adds source/publication constraints; it does not claim that
+other branches have been fully compared or that the candidate is deployable.
 
 See [`roadmap.md`](roadmap.md) and [`engineering-backlog.md`](engineering-backlog.md) for details.
 

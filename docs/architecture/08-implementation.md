@@ -2,15 +2,55 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-09-01
+**Last Updated:** 2026-12-17
 
 ---
 
 # Purpose
 
-This document maps the current `nico` branch implementation to the OCTO-TE Labs architecture.
+This document retains the `nico` implementation baseline reviewed through
+`dc719a4` with deployment evidence from 2026-09-01. It is not a claim about the
+current remote branch or a freshly inspected live host.
 
-It is an implementation snapshot, not a future design. The baseline was reviewed through implementation commit `dc719a4` and includes deployment validation completed on 2026-09-01.
+The 2026-12-17 DS overlay is branch-local to `nico-php-hardening` at
+`aefcca91c0a95cd3e63a2ab741af6e059a838a5f`. Candidate implementation and
+runtime acceptance are separated below; unrelated baseline details are not
+revalidated by this documentation batch.
+
+---
+
+# Committed Hardening Predecessor - PHP and P1
+
+Before the uncommitted DS work, this branch already incorporated PHP/nginx
+runtime/authorization checks, bounded HTTP validation, P0 policy documents and
+the localized dnsdist P1 package/startup change at the recorded base. The Type 2
+baseline and internal platform-DNS transcripts provide scoped runtime evidence.
+This is not a claim that `nico` or `main` contains those commits, that all P1
+acceptance gates are closed, or that the DS candidate below is installed.
+See the [PHP/P1 checkpoint](../development/platform-hardening-checkpoint-p1.md)
+and [portability plan](../development/platform-portability-plan.md).
+
+---
+
+# Branch-Local DS Candidate Through DS-1B.4
+
+| Candidate source | Role | Operational state |
+|---|---|---|
+| `configs/www/php/ds-portal.php`, `ds-json-queue.php` | Protected-context JSON producer, CSRF/session persistence checks | Local source candidate; live portal not migrated |
+| `scripts/dsautomation/ds_contract.py` | Independent validation and DS-only compiler | Library; real DNS acceptance pending |
+| `scripts/dsautomation/ds_queue.py` | Claiming, receipts, bounded work and uncertainty gate | Inactive library; no production adapter/service |
+| `scripts/dsautomation/ds_provision.py` | Detached coherent contexts, registry and initial state | No host installation or live promotion |
+| `scripts/lab-tools/web.sh` | Candidate helper-install preparation for Type 2 | Does not by itself provision or activate the new DS path |
+
+The [DS checkpoint](../development/ds-hardening-checkpoint-ds1b4.md) records the
+operator evidence, including split-platform DS-1B.4 validation. No detached
+tree is copied into live paths. The retained legacy cron/writers, TSIG/BIND and
+manual/CDS coordination must be migrated together. Do not deploy the partial
+candidate merely because its helper-install source exists.
+
+DOC-DS-1 changes only Markdown documentation. It preserves the eighteen prior
+candidate paths and all protected runtime sources; no new deployment work or
+performance claim is introduced.
 
 ---
 
@@ -366,6 +406,9 @@ These measurements demonstrate the importance of backend count, but they are not
 
 # Current Limitations and Hardening Backlog
 
+- Branch-local DS runtime gates remain open: durable enqueue/admission, real FPM,
+  installed lifecycle, bounded execution/reconciliation, all writers and TSIG/BIND/CDS
+  authorization, crash acceptance and comparable cost evidence (BUG-0048).
 - `setup-lab.sh` enforces 3-64 groups while the route plan extends further.
 - Lab Type 3 uses `StudentAuthServers` instead of `StudentAuth`.
 - platform `grpN` delegations are generated even when `StudentAuth=NO` and should be aligned with `dnsdist` pool generation.

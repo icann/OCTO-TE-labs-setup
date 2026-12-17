@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-09-01
+**Last Updated:** 2026-12-17
 
 ---
 
@@ -422,6 +422,156 @@ Begin EPIC-004 with the agreed critical security work: protect the active WebSSH
 
 ---
 
+# Entry S-0008 - DS Hardening Through Detached Provisioning
+
+**Record Date:** 2026-12-17
+
+**Sprint:** EPIC-004 - Deployment and Security Hardening
+
+**Status:** In Progress - candidate checks completed; runtime remediation open
+
+## Evidence Boundary
+
+This entry records operator-supplied results and the full documentation export
+captured at `2026-12-17T22:01:09Z`. The record date is not an invented timestamp
+for each test. The branch is `nico-php-hardening`, base
+`aefcca91c0a95cd3e63a2ab741af6e059a838a5f`. The capture shows eighteen pending
+paths, no staged files and no candidate commit. No current remote branch or
+service state was queried for this entry.
+
+## Candidate Work and Tests
+
+- DS-1A introduced the server-derived group boundary and CSRF/session handling.
+- DS-1B.1 introduced the independent JSON contract and DS-only compiler.
+- DS-1B.2 introduced the persistent queue and recovery core; applicator v2
+  corrected the expected mode of the already executable contract test.
+- DS-1B.3 replaced the candidate producer's legacy transport with JSON and
+  verified session persistence before publication. Its four suites passed on
+  EC2/PHP 8.3.6; a separate 52-method/18-subcase run used producer UID/GID 33
+  with a root consumer.
+- DS-1B.4 introduced detached configuration/state assembly. The Mac passed
+  38 Python/filesystem methods and 16 subcases, omitting two PHP methods. Those
+  two methods then passed on EC2/PHP 8.3.6, producer 33:33 and root consumer,
+  with no skips and unchanged package inputs.
+
+The detailed [checkpoint](ds-hardening-checkpoint-ds1b4.md) records per-suite
+counts, environments, evidence locations and limitations. Synthetic DNS
+execution is not BIND acceptance. Split-platform checks are not a full suite
+run on each platform. Successful check-only and application passes are not
+separate coverage counts.
+
+## Documentation Reconciliation
+
+DOC-DS-1 links the five unchanged historical reviews, adds the consolidated
+checkpoint and updates the log, backlog, roadmap, immediate tasks, knowledge
+base, navigation and DS architecture boundaries. It preserves the original
+eighteen candidate paths. Its expected post-application scope is thirty pending
+paths; actual application must be confirmed by the operator's output.
+
+## Outcome and Next Work
+
+The planned offline/detached evidence is complete within its stated scope.
+BUG-0048 remains In Progress. Define durable enqueue acknowledgment and bounded
+admission under TASK-0062 before another functional patch. Runtime provisioning,
+real FPM/authentication, executor containment, reconciliation, TSIG/BIND/CDS,
+coordinated writer migration, crash acceptance and incremental cost remain open.
+Keep the other worktrees/branches and existing DNSdist evidence unchanged. No
+staging, commit, push or activation is authorized by this log entry.
+
+---
+
+# Entry S-0009 - PHP/P1 Retrospective and DOC-DS-1 Application Closure
+
+**Date:** 2026-12-17 (record date; prior work and supplied application transcript)
+
+**Status:** Completed
+
+**Scope:** Documentary reconciliation; not release or runtime approval.
+
+## Recorded Work
+
+The later audit identified a pre-DS gap: the P0 plan still treated P1 as future
+work and the software reference still placed the three PowerDNS sources in
+shared `hostX`. The committed hardening base instead has a localized dnsdist
+source, persistent explicit Lua selection and runtime checks before DNAT.
+The Type 2 baseline records working PHP/nginx authorization and listeners;
+the internal DNS transcript records fourteen read-only checks. Public DNS,
+publication and adjacent-workstream statements are retained with their weaker
+historical-master provenance, not relabeled as newly inspected remote state.
+
+The supplied DOC-DS-1 application transcript reports eleven Markdown
+replacements and one addition, all previous eighteen candidate inputs unchanged,
+fifty Markdown files and 232 relative links checked, and thirty pending paths
+(thirteen tracked modifications, seventeen untracked additions). Two links to
+the root README remain outside the supplied export. No DS suite, staging,
+commit, push, service or deployment operation occurred. TASK-0060 local
+application is complete; TASK-0026 technical/governance review remains open.
+
+## Evidence and Continuity
+
+DOC-DS-1 logs: `~/Downloads/octo-te-doc-ds1-run.Syc48w/`.
+Recovery: `octo-te-doc-ds1-backup._ylr30ck` beneath that directory.
+The [PHP/P1 checkpoint](platform-hardening-checkpoint-p1.md) records the source
+hierarchy, earlier runtime evidence, timing limits and separate `nico-auth` /
+main-promotion handoff. DOC-DS-2 is a prepared follow-up over that exact state,
+not an already-applied result of this log entry. S-0001 through S-0008 and the
+five historical DS reviews are preserved.
+
+## Remaining Work
+
+P1's original live DS add/delete/cross-group acceptance remains BUG-0048 work.
+P2/P3, real FPM execution of the new candidate, enqueue/admission, promotion,
+TSIG/BIND/CDS and cost evidence remain open. The next DS design step remains
+TASK-0062. No completed condition is rerun merely to update the handbook.
+
+---
+
+# Entry S-0010 - Full Capture Review and Documentary Publication Boundary
+
+**Date:** 2026-12-17 (record date; export public-ref observation at 22:49:50 UTC)
+
+**Status:** In Progress
+
+**Scope:** Static review and documentation preparation; no code change or runtime acceptance.
+
+## Evidence and Findings
+
+The operator confirmed DOC-DS-2 application: thirteen Markdown replacements and
+one addition; 34 pending paths (16 tracked modifications and 18 untracked additions).
+Logs are under `~/Downloads/octo-te-doc-ds2-run.MvC41c/`, including recovery
+subdirectory `octo-te-doc-ds2-backup._q5bbof4`. These are reported locations,
+not independently downloaded evidence.
+
+The subsequent full project export passed its SHA-256 and internal manifest
+checks: 135 copied, 12 redacted and 3 omitted source paths. Seven redacted copies
+were recovered only by matching exact original hashes from prior artifacts.
+The review distinguished 108 exact HEAD matches, 16 modified originals, 18 new
+paths, five still-redacted originals and three omitted paths. No omitted secret
+was reconstructed. The captured public hardening ref equals local HEAD;
+`nico` differs from its older local branch ref. Other public branch trees were
+not retrievable here, so their complete content comparison remains TASK-0072.
+
+The newly inspected root README lacked the DS candidate boundary. The workflow
+has unrestricted push-to-S3 synchronization, not an isolated documentation
+publication. Static lifecycle review also confirms missing nginx/WebSSH starts
+alongside the already tracked generic resolver/authoritative start call.
+The [project audit](project-audit-publication-2026-12-17.md) maps evidence,
+known defects and remaining limitations. No DS regression was rerun.
+
+## Planned Publication
+
+DOC-DS-3 prepares ten Markdown replacements and one addition, preserving code,
+configuration and historical reviews. It must be applied and verified locally
+before a documentation-only commit/push to `nico-php-hardening`. Thirteen runtime
+and test paths remain uncommitted. The proposed commit includes `[skip actions]`
+to avoid the captured push-triggered S3 workflow; no merge, force push or workflow
+edit is authorized. Neither application nor publication is claimed by this entry.
+
+Record their actual results outside the worktree; the next substantive DS work
+is TASK-0062. Publication of Markdown is not approval of unfinished functionality.
+
+---
+
 # Engineering Log Index
 
 | Entry | Date | Summary | Status |
@@ -433,6 +583,9 @@ Begin EPIC-004 with the agreed critical security work: protect the active WebSSH
 | S-0005 | 2026-08-31 | dnsdist, DNS-label, and AMI improvements | Completed |
 | S-0006 | 2026-08-31 | Handbook reconciliation and hardening discovery | Completed |
 | S-0007 | 2026-09-01 | Integrated instructions and CloudFormation operator UX | Completed |
+| S-0008 | 2026-12-17 (record date) | DS candidate through DS-1B.4; offline/detached checks, runtime gates open | In Progress |
+| S-0009 | 2026-12-17 (record date) | PHP/P1 retrospective and confirmed DOC-DS-1 local application; runtime gates separate | Completed |
+| S-0010 | 2026-12-17 (record date) | Full capture audit, DOC-DS-2 result and scoped documentary publication preparation | In Progress |
 
 ---
 
@@ -440,4 +593,4 @@ Begin EPIC-004 with the agreed critical security work: protect the active WebSSH
 
 **Current Status:** In Review
 
-**Next Review:** After the first EPIC-004 implementation cycle and the baseline technical review.
+**Next Review:** After DOC-DS-3 application and documentary publication evidence, then enqueue/admission design; retain TASK-0026 baseline approval separately.

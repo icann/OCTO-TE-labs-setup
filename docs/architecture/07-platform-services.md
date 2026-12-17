@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-09-01
+**Last Updated:** 2026-12-17
 
 ---
 
@@ -11,6 +11,17 @@
 This document describes the shared services that support all or several OCTO-TE Labs capabilities.
 
 Platform services are distinct from participant exercise roles. They provide deployment, publication, access, authentication, certificates, DNS dispatch, scheduled automation, and host networking.
+
+---
+
+# DS Branch Boundary - 2026-12-17
+
+The non-DS descriptions below retain their earlier verified baseline; this cut
+does not revalidate live services or other branches. On `nico-php-hardening`,
+DS-1A through DS-1B.4 are locally implemented candidates with planned offline
+and detached checks recorded, **not an installed replacement for the live DS
+write path**. See the [DS checkpoint](../development/ds-hardening-checkpoint-ds1b4.md)
+for scope, evidence and open runtime gates.
 
 ---
 
@@ -101,6 +112,20 @@ Both virtual hosts redirect HTTP to HTTPS and enable HSTS.
 The main virtual host uses PHP-FPM through a Unix socket for generated group pages.
 
 PHP-FPM is internal to the host and is not exposed through the AWS Security Group.
+
+The committed PHP/nginx hotfix is a separate predecessor to the pending DS
+candidate. Its Type 2 baseline records authenticated generated group locations,
+401 for unauthenticated/direct or cross-group access, 200 for authorized users,
+and 404 for unexpected PHP/PATH_INFO. The PHP validator uses bounded HTTP calls.
+These existing runtime tests do not close TASK-0063 for the later JSON publisher,
+and do not establish WebSSH authentication or identity-platform cutover. See the
+[PHP/P1 checkpoint](../development/platform-hardening-checkpoint-p1.md).
+
+The December test-host inventory observed PHP-FPM 8.3 pool `www`, UID/GID 33,
+and the probe's mount namespace. The subsequent fixture used PHP CLI with that
+identity, not requests through the running pool. Neither that observation nor
+the fixture proves this LAB's nginx-to-pool routing. Do not hardcode UID 33 in
+portable provisioning or infer FPM acceptance (TASK-0063).
 
 ---
 
@@ -230,9 +255,9 @@ Observed enabled-mode warnings include Bundler root-user warnings, Sass deprecat
 ---
 # Scheduled Automation
 
-The host installs cron entries that run once per minute.
+The retained legacy host configuration installs cron entries that run once per minute.
 
-Current tasks include:
+Legacy tasks include:
 
 | Script | Responsibility |
 |---|---|
@@ -240,7 +265,17 @@ Current tasks include:
 | `cdsupdate.pl` | discover participant CDS and update group DS records |
 | `goinsecure.pl` | process requests to remove secure delegation |
 
-The dynamic updates target the platform authority through an `nsupdate` key and a restricted BIND update policy.
+The legacy dynamic updates target the platform authority through `nsupdate`
+and a BIND update policy. This describes their intended mechanism, not verified
+least privilege: the DS reviews retain static-key, requester-trust and
+coordination findings. Per-deployment protected TSIG, exact-apex DS-only grants
+and replacement of all three writers remain open (TASK-0066).
+
+The source candidate publishes JSON, but its Python queue/worker and detached
+initializer are not installed, scheduled or activated. Applying it alone does
+not connect the portal to a safe writer; absent runtime provisioning would make
+new DS POSTs unavailable. The [checkpoint](../development/ds-hardening-checkpoint-ds1b4.md)
+records that boundary and the independent enqueue/admission requirements.
 
 Cron output is sent through the system logger.
 
@@ -266,7 +301,7 @@ Its memory limit is raised to 8 GB.
 
 - serves the platform zone;
 - signs it with BIND DNSSEC policy;
-- accepts restricted dynamic DS updates;
+- accepts dynamic DS updates through the legacy policy; exact-apex least-privilege hardening remains pending;
 - provides the DNS names needed by HTTPS and WebSSH;
 - generates the DS used in the parent Route 53 zone.
 

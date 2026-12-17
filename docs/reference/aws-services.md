@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-09-01
+**Last Updated:** 2026-12-17
 
 ---
 
@@ -131,7 +131,7 @@ https://octo-te-labs-setup-nico.s3.us-east-1.amazonaws.com/lab-ec2.yaml
 
 Using an endpoint for a different bucket region causes S3's specified-endpoint error. This artifact region is independent of the CloudFormation stack region.
 
-The current GitHub Actions sync step declares `AWS_REGION: us-east-2` even though this bucket is in `us-east-1`. Synchronization currently succeeds, but the mismatch should be aligned or derived to avoid ambiguity and fork-specific failures.
+The current GitHub Actions sync step declares `AWS_REGION: us-east-2` even though this bucket is in `us-east-1`. Earlier handoff evidence reported successful synchronization; this capture does not inspect S3 or a current Actions run. The mismatch should be aligned or derived to avoid ambiguity and fork-specific failures.
 
 S3 is an external deployment artifact store; the stack does not create the bucket.
 
@@ -223,13 +223,31 @@ Adding retention and deletion policy is a possible hardening improvement.
 
 GitHub Actions is not an AWS service, but it is part of the AWS deployment supply chain.
 
-It:
+The captured workflow (`.github/workflows/sync_to_s3.yml`) triggers on every
+`push`, without branch or path filtering. It selects the base destination bucket
+for `main`, a branch-suffixed bucket otherwise, renders placeholders and uses
+`jakejarvis/s3-sync-action@master` with `--follow-symlinks --delete`. The action
+reference is mutable. Documentation-only pushes can still synchronize all
+committed deployment files; tests are not excluded. The workflow does not itself
+call CloudFormation or run the instance deployment scripts.
 
-- renders placeholders;
-- selects the branch bucket;
-- uploads the repository content.
+For this documentary cut, source publication and deployment-artifact publication
+must remain separate. The scoped publication helper creates only a docs commit
+on `nico-php-hardening` using `[skip actions]`. GitHub documents that instruction
+for `push` and `pull_request` only: it does not disable future commits or other
+kinds of automation, and required checks may remain pending. Never bypass a
+required check or use a force push to work around rejection. TASK-0071 tracks a
+permanent reviewed publication boundary; TASK-0072 tracks cross-branch comparison.
 
-Legacy substitutions should be removed or justified so the publication workflow matches the current template inputs.
+The current workflow reads VPN private material from `vars.VPNPRIVATEKEY` and
+writes it into an artifact. No configuration value or live key was inspected
+here. Secret storage, artifact access, retention and rotation require separate
+review; removing a value from a review ZIP does not remove it from Git or S3.
+The legacy `%KSK_ARN%` substitution has no matching occurrence in the captured
+`lab-ec2.yaml`; TD-0044 remains open. No workflow change is included in DOC-DS-3.
+
+See the [project audit](../development/project-audit-publication-2026-12-17.md)
+for the full capture limits and publication procedure.
 
 ---
 

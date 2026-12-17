@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-09-01
+**Last Updated:** 2026-12-17
 
 ---
 
@@ -108,6 +108,33 @@ As preparatory work for M2, the following items were completed and validated bef
 - complete `DnsName` length and syntax guidance;
 - immediate delete-and-recreate testing with DNS, DNSSEC, and HTTPS recovery.
 
+## Committed PHP/P1 Work - Recorded December 2026
+
+The hardening branch already includes the PHP/nginx authorization/runtime hotfix,
+bounded HTTP checks, P0 policy and P1 localized dnsdist source/startup. A fresh
+Type 2 platform baseline and internal DNS checks are recorded in the
+[PHP/P1 checkpoint](platform-hardening-checkpoint-p1.md). They do not establish
+live DS-writing acceptance or close the other M2 findings. P2 centralization
+and P3 reporting remain planned under TASK-0068/0069. Other-branch identity and
+main-promotion statements are historical handoff boundaries, not merged code
+or current remote approval; see TASK-0070.
+
+## DS Candidate Checkpoint - 2026-12-17
+
+BUG-0048 is In Progress on `nico-php-hardening`. DS-1A through DS-1B.4 are
+implemented locally with the planned offline and detached checks recorded,
+including PHP 8.3 CLI with producer UID/GID 33 and a root consumer. No new live
+DS writer or installed queue has been accepted. See the
+[DS checkpoint](ds-hardening-checkpoint-ds1b4.md) for the split-platform matrix.
+
+DOC-DS-1 documentary application is complete (TASK-0060); this follow-up closes
+pre-DS documentary gaps. The immediate sequence is now enqueue/admission
+contract (TASK-0062), coordinated runtime gates
+(TASK-0063 through TASK-0066), and integrated acceptance/cost evidence
+(TASK-0067). This does not change the separate identity/portability branches or
+promote M2 to Completed. No design-only capacity or durability policy is treated
+as implemented.
+
 ## Newly Registered Lifecycle Findings
 
 - enabled-instruction source validation must move ahead of the destructive `wipe`;
@@ -115,6 +142,9 @@ As preparatory work for M2, the following items were completed and validated bef
 - the S3 publication workflow region should match or derive from the actual bucket region.
 
 ## Priority Order
+
+The following is the broader pre-existing M2 order. The branch-local DS sequence
+and open gates are specified above; these older findings are not closed here.
 
 1. Protect the active WebSSH endpoint.
 2. Eliminate fixed bootstrap credentials and verify role-specific rotation.
@@ -137,6 +167,9 @@ As preparatory work for M2, the following items were completed and validated bef
 - All deployment-rejecting configuration checks run before destructive cleanup.
 - Generated-content ownership and preservation rules are explicit and tested.
 - Publication tooling uses an aligned or derived S3 region.
+- Group DS remediation has closed TASK-0062 through TASK-0067, including durable
+  admission, real FPM, all writers, DNS authorization and comparable cost evidence;
+  offline tests alone do not meet this criterion.
 
 ---
 
@@ -244,4 +277,4 @@ Update both this roadmap and the Backlog when priorities change.
 
 **Current Status:** In Review
 
-**Next Review:** After the first hardening implementation batch and the baseline technical review.
+**Next Review:** After the DS enqueue/admission contract and each subsequent runtime gate; document approval remains independent.
