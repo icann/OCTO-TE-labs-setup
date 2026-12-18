@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-09-01
+**Last Updated:** 2026-12-18
 
 ---
 
@@ -51,6 +51,18 @@ Detailed principles are in [`architecture/ENGINEERING-PRINCIPLES.md`](architectu
 | [`design/`](design/README.md) | Proposed future architecture that is not yet the current implementation |
 | [`development/`](development/README.md) | Engineering log, backlog, roadmap, ideas, and immediate tasks |
 | [`diagrams/`](diagrams/README.md) | Diagrams that support the written documentation |
+
+---
+
+# Development Convergence - Confirmed Direction
+
+The [branch consolidation roadmap](development/branch-consolidation-roadmap.md)
+sets the agreed route: complete `nico-php-hardening`, refresh `nico-auth` from the
+chosen `nico` baseline, integrate hardening, finish identity/reporting, and return
+the accepted combined result to `nico`. `main` remains the institutional upstream.
+The earlier `nico`-to-`main` promotion is maintainer-reported as awaiting approval;
+this documentation alignment does not add work to either of those branches.
+Implementation, validation, source publication and live activation are separate.
 
 ---
 

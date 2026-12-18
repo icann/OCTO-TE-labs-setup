@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-08-31
+**Last Updated:** 2026-12-18
 
 ---
 
@@ -21,6 +21,7 @@ These documents describe activity and intent. Durable technical lessons belong i
 | [`engineering-log.md`](engineering-log.md) | Chronological record of completed and active engineering sessions |
 | [`engineering-backlog.md`](engineering-backlog.md) | Master list of epics, bugs, debt, improvements, features, and documentation work |
 | [`roadmap.md`](roadmap.md) | Strategic sequence and milestone outcomes |
+| [`branch-consolidation-roadmap.md`](branch-consolidation-roadmap.md) | One agreed R0-R6 sequence, branch ownership, dependencies and acceptance gates |
 | [`todo.md`](todo.md) | Short-lived immediate tasks and checks |
 | [`ideas.md`](ideas.md) | Uncommitted ideas that may later become backlog items or designs |
 
@@ -54,16 +55,16 @@ The section documents themselves remain In Review until the engineering process 
 
 # Current Sequence
 
-The current sequence is:
+The immediate convergence is governed by the
+[branch consolidation roadmap](branch-consolidation-roadmap.md): finish hardening,
+refresh identity from the chosen `nico` baseline, integrate hardening, finish and
+validate identity/reporting, consolidate into `nico`, then retire temporary lines
+without losing code or evidence. Institutional promotion to `main` is separately
+reviewed. Do not extend the pending baseline promotion without reviewer agreement.
 
-1. deployment and security hardening;
-2. higher-scale recovery and measurement;
-3. routing/RPKI recovery;
-4. capability-driven platform evolution.
-
-The Handbook reconciliation is complete. Technical review and approval decisions for baseline documents continue under `TASK-0026` while hardening begins.
-
-See [`roadmap.md`](roadmap.md) and [`engineering-backlog.md`](engineering-backlog.md) for details.
+After convergence, resume the existing M3 scalability, M4 routing/RPKI and M5
+capability-driven roadmap. These are not silently prerequisites for finishing R1.
+TASK-0026 document approval remains separate from successful code or CLI tests.
 
 ---
 

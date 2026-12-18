@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-09-07
+**Last Updated:** 2026-12-18
 
 ---
 
@@ -19,9 +19,21 @@ This file contains short-lived immediate actions. Durable work belongs in the En
 
 ---
 
+# Immediate Branch Alignment
+
+- [ ] Follow the [single consolidation roadmap](branch-consolidation-roadmap.md); hardening R1 is the active dependency, not a merge request now.
+- [ ] Preserve the four captured Foundation 1B source files (three modified, one untracked installer); do not stage them with DOC-CONV-1 v2. Before R2 use a clean reviewed integration worktree, refresh from the chosen `nico` baseline, then integrate accepted hardening.
+- [ ] Keep FEAT-0041/0042 and ADR-0003/0004 acceptance open; Foundation and a versions manifest are not an enabled SSO/reporting stack.
+- [ ] Refer to the historical identity entry as `nico-auth:S-0008` until the explicit R2 identifier mapping.
+
+The following actions remain queued for R3 or for explicit critical mitigation;
+they are not permission to bypass R1/R2 or overwrite the pending `nico` promotion.
+
+---
+
 # Current Hardening Actions
 
-- [ ] Create `configs/identity/versions.env`; pin and install Authelia and OAuth2 Proxy with verified checksums; install Redis and SQLite from Ubuntu Noble; validate health checks and restart persistence.
+- [ ] After R2 integration, review the preserved Foundation 1B installer and fix/test the bootstrap-DNS AWK parser on both DNS paths; revalidate the version manifest, artifact integrity, complete installation, disabled-service boundary and restart behavior. The manifest and local installer already exist; do not recreate them or infer acceptance from their presence.
 - [ ] Implement ADR-0004 `lab-version-check` with bounded, non-mutating software and image freshness checks and the recommendation: `Test available updates in a dedicated disposable VM before updating the pinned versions.`
 - [ ] Implement `deploy-platform.sh`, `lab-report`, and concise success/failure reporting after the Foundation 1B software baseline is stable.
 - [ ] Integrate `<DOMAIN>` and `webssh.<DOMAIN>` only after the standalone identity foundation passes.

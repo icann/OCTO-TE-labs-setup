@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-09-07
+**Last Updated:** 2026-12-18
 
 ---
 
@@ -46,14 +46,21 @@ Identifiers are never reused.
 
 # Current Execution Order
 
-The agreed engineering sequence is:
+Use the [branch consolidation roadmap](branch-consolidation-roadmap.md) for the
+active M2 sequence: finish `nico-php-hardening`; refresh `nico-auth` from the chosen
+`nico` baseline; integrate accepted hardening; finish identity/reporting; consolidate
+into `nico`; retire temporary development lines; promote to `main` separately.
+The existing baseline promotion must keep its agreed review scope.
 
-1. perform deployment and security hardening, starting with public access and fixed credentials;
-2. recover and quantify higher scalability;
-3. recover and validate routing and RPKI profiles;
-4. advance capability-driven orchestration design.
+Hardening TASK-0062 is the next local design step. TASK-0071 must establish the
+publication boundary before a substantive code/integration push. R1 completion
+depends on the DS runtime gates and required security/lifecycle fixes, not SSO.
+R3 must retest authorization/CSRF under SSO. Do not reopen unchanged accepted
+tests merely to resume work, or count mock/CLI evidence as live acceptance.
 
-The baseline technical review remains tracked under `TASK-0026` and can proceed in parallel with hardening. A production-blocking defect can temporarily override this sequence.
+The broader order after consolidation remains scalability, routing/RPKI, then
+capability-driven evolution. TASK-0026 technical approval is separate. A critical
+active exposure requires a bounded mitigation rather than waiting for all of R3.
 
 ---
 
@@ -119,6 +126,27 @@ EPIC-001 completes when:
 | BUG-0041 | Bug | Critical | Planned | Eliminate fixed bootstrap credentials `sysadm:icannws` and `rtradm:icannws`; verify removal or rotation in every template and role. |
 | TD-0040 | Technical Debt | High | Planned | Prevent passwords, VPN values, and other secrets from being printed to deployment logs. |
 | IMP-0040 | Improvement | Medium | Planned | Define a least-privilege and exposure review for every public port and service. |
+
+## Identity Consolidation Ownership
+
+The shared [consolidation roadmap](branch-consolidation-roadmap.md) governs the
+sequence. The branch is the R2 integration target and R3 implementation owner,
+not a second permanent development baseline. `configs/identity/versions.env` is
+present in captured commit `c80445d...`; its creation is completed. Local
+Foundation 1B installation code is also captured in four uncommitted source files,
+but review/correction, complete installation acceptance,
+health/restart checks, identity cutover and reporting are not completed by that fact.
+
+Retain FEAT-0041, FEAT-0042, TASK-0042/0044 and ADR-0003/0004 as the identity
+work identifiers. R2-R6 orchestration is tracked by hardening TASK-0074..0078;
+those rows must be integrated deliberately, not duplicated with different meanings.
+BUG-0040 remains In Progress here and is not marked fixed by the PHP hotfix.
+Use `nico-auth:S-0008` for the Foundation narrative until the R2 log mapping.
+The public-tree comparison showed no published installer. The separate local
+capture now proves the installer source is present, not that its full automatic
+path succeeds. Its bootstrap-DNS AWK program still fails in an isolated synthetic
+check. Preserve the four source files and keep acceptance pending under the
+existing identity work identifiers; DOC-CONV-1 v2 publishes documentation only.
 
 ## Lifecycle and Cleanup
 
