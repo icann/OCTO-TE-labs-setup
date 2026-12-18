@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-12-17
+**Last Updated:** 2026-12-18
 
 ---
 
@@ -37,7 +37,7 @@ this documentation cut.
 
 # Current Hardening Actions
 
-- [ ] Reproduce the active WebSSH virtual-host configuration and implement explicit authentication/access control.
+- [ ] Carry WebSSH unified-access ownership into R3; a separately confirmed critical live exposure requires an immediate bounded mitigation, not automatic postponement.
 - [ ] Inventory inherited accounts in `hostX`, `rtrX`, shared DNS, routers, validators, and border-router roles.
 - [ ] Remove fixed bootstrap credentials and add regression tests for every role.
 - [ ] Fix TAYGA/NAT64 teardown and repeated iptables cleanup.
@@ -51,17 +51,20 @@ this documentation cut.
 
 # Documentary Checkpoint - 2026-12-17
 
-- [x] DOC-DS-1 applied locally; previous eighteen candidate files preserved.
-- [x] DOC-DS-2 applied locally; 34 pending paths and protected candidate unchanged.
-- [ ] Review/apply DOC-DS-3 and its exact Markdown-only publication scope (TASK-0073); do not stage the thirteen runtime/test paths.
-- [ ] Verify the hardening remote tip before publication; use no merge, force push, source export overlay or general `git add .`.
-- [ ] Retain the resulting commit SHA and push result externally; do not mark publication successful until the remote ref is confirmed.
-- [ ] Continue with the enqueue/admission contract, TASK-0062; do not activate the queue yet.
+The earlier DOC-DS-1/2/3 preparation and application steps are complete.
+Documentation commit `fee5c49d3030a789f533cd0e604d83faa9e6b55a` and the four
+public trees were verified in the pinned capture. TASK-0072/0073 are complete
+only within those documentary scopes. No new export or replay is needed.
 
-The [PHP/P1 checkpoint](platform-hardening-checkpoint-p1.md) distinguishes the
-committed predecessor and scoped runtime checks from the pending DS writer.
-The [project audit](project-audit-publication-2026-12-17.md) records that any ordinary push can synchronize S3, and that other public branch trees were not obtained here. P2/P3 and current promotion prerequisites remain separate. Do not repeat
-successful checks or edit another worktree merely to close this record.
+- [ ] Continue the local enqueue/admission contract, TASK-0062, following R1.
+- [ ] Resolve TASK-0071 before publishing functional code or integration commits.
+- [ ] Preserve the thirteen local DS source/test paths; do not merge this dirty worktree.
+- [ ] Preserve identity's four local Foundation 1B sources separately; DOC-CONV-1 v2 must leave them outside its Markdown commits. Runtime correction/acceptance remains on the identity workstream.
+- [ ] Capture fresh baseline/source/target SHA values only when an integration gate is reached.
+
+Use the [consolidation roadmap](branch-consolidation-roadmap.md) instead of
+independent branch plans. Do not modify `nico` or `main` to publish this plan,
+activate the queue, delete branches, or count the new docs push as R1 acceptance.
 
 ---
 

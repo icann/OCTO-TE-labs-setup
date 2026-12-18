@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-12-17
+**Last Updated:** 2026-12-18
 
 ---
 
@@ -46,19 +46,21 @@ Identifiers are never reused.
 
 # Current Execution Order
 
-The agreed engineering sequence is:
+Use the [branch consolidation roadmap](branch-consolidation-roadmap.md) for the
+active M2 sequence: finish `nico-php-hardening`; refresh `nico-auth` from the chosen
+`nico` baseline; integrate accepted hardening; finish identity/reporting; consolidate
+into `nico`; retire temporary development lines; promote to `main` separately.
+The existing baseline promotion must keep its agreed review scope.
 
-1. perform deployment and security hardening, starting with public access and fixed credentials;
-2. recover and quantify higher scalability;
-3. recover and validate routing and RPKI profiles;
-4. advance capability-driven orchestration design.
+Hardening TASK-0062 is the next local design step. TASK-0071 must establish the
+publication boundary before a substantive code/integration push. R1 completion
+depends on the DS runtime gates and required security/lifecycle fixes, not SSO.
+R3 must retest authorization/CSRF under SSO. Do not reopen unchanged accepted
+tests merely to resume work, or count mock/CLI evidence as live acceptance.
 
-The baseline technical review remains tracked under `TASK-0026`. Within the
-current branch, the active DS remediation is BUG-0048; its next step is
-TASK-0062 after the documentary reconciliation; DOC-DS-1 local application
-is confirmed under TASK-0060. This does not close the earlier
-WebSSH/credential findings or reorder the independent identity workstream.
-A production-blocking defect can temporarily override the overall sequence.
+The broader order after consolidation remains scalability, routing/RPKI, then
+capability-driven evolution. TASK-0026 technical approval is separate. A critical
+active exposure requires a bounded mitigation rather than waiting for all of R3.
 
 ---
 
@@ -156,15 +158,32 @@ not resolve BUG-0040/0041, general dependency reproducibility, or identity cutov
 | Item | Type | Priority | Status | Description |
 |---|---|---:|---|---|
 | TASK-0068 | Platform | High | Planned | Implement P2 central platform/dependency selection and real consumers; preserve reviewed exceptions and unsupported-platform failures. No Ubuntu migration accepted. |
-| TASK-0069 | Reporting | Medium | Planned | Implement P3 integrity/freshness/timing integration without importing unfinished identity code or rerunning collected checks. |
+| TASK-0069 | Reporting | Medium | Planned | Coordinate P3 reporting with nico-auth ADR-0004 / FEAT-0042 in R3; reuse measured hardening inputs, avoid duplicate installers, scans and reports; P2/P3 expansion is not silently an R1 blocker. |
 | TASK-0070 | Review | High | Planned | Before stable promotion, verify current PR/branch protection, intended tree, publishing destination, backups and permissions; master handoff is not present remote state. |
 | TASK-0071 | Publication | High | Planned | Separate review/source pushes from deployment-artifact synchronization; review unrestricted push, mutable action reference, credential injection and S3 delete behavior. The one-time docs-only skip is not a permanent release control. |
-| TASK-0072 | Review | High | Planned | Obtain and compare exact trees for the observed `main`, `nico` and `nico-auth` SHAs before merge/promotion; this audit has ref IDs, not a complete cross-branch content diff. |
-| TASK-0073 | Documentation | High | In Progress | Reconcile root README/publication and orchestrator gaps from the 2026-12-17 sanitized project capture; apply DOC-DS-3 and publish only reviewed Markdown after exact-state and remote checks. No runtime acceptance implied. |
+| TASK-0072 | Review | High | Completed | Compare the four exact public trees captured 2026-12-17 21:02:12 -03:00; six pairwise inventories and document publication verified with declared omissions/redactions. Snapshot-only; merge/promotion, secrets and runtime acceptance remain separate. |
+| TASK-0073 | Documentation | High | Completed | DOC-DS-3 applied and documentation-only commit fee5c49d3030a789f533cd0e604d83faa9e6b55a published: 25 Markdown changes, zero runtime paths; thirteen local source/test paths retained. Public tree verified; not S3/runtime acceptance. |
 
-Identity Foundation and ADR-0003/0004 remain separate `nico-auth` handoff work;
-no final automatic Foundation 1B PASS or current local-tree state was verified
-by this batch. Keep their identifiers reserved and source history intact.
+Identity Foundation and ADR-0003/0004 remain separate `nico-auth` work.
+The local capture completed on 2026-12-18 contains four pending Foundation 1B
+sources, including an unpublished installer. Preserve them outside DOC-CONV-1 v2;
+no final automatic installation PASS is established. The isolated bootstrap-DNS
+AWK parser fails on synthetic input; correction/acceptance stays in identity's
+functional scope after the hardening integration, not in this docs-only change.
+
+## Consolidation Dependencies - Confirmed Direction
+
+Identifiers below are owned by this hardening backlog until the integrated handbook
+is accepted in R2. `nico-auth` retains its existing feature and validation identifiers.
+No merge or publication is marked complete merely by this documentary alignment.
+
+| Item | Type | Priority | Status | Description |
+|---|---|---:|---|---|
+| TASK-0074 | Integration | High | Blocked | R1 / hardening: finish TASK-0062 through TASK-0067 and required BUG-0044/0048 fixes; produce accepted integration SHA, recovery instructions and performance evidence. Depends also on TASK-0071 before source push. |
+| TASK-0075 | Integration | High | Blocked | R2 / nico-auth: refresh from the chosen nico baseline, integrate accepted hardening, preserve both setup changes and verify merged interactions; depends on TASK-0074 and clean protected worktrees. |
+| TASK-0076 | Identity | High | Blocked | R3 / nico-auth: finish FEAT-0041/0042, ADR-0003/0004 and TASK-0042/0044 on the hardened tree, with sessions, authorization, recovery, reporting and performance acceptance; depends on TASK-0075. |
+| TASK-0077 | Promotion | High | Blocked | R4-R6 / maintainer: protect the pending baseline PR, consolidate the accepted combined result into nico, preserve all exclusive work before branch retirement, and obtain separate main approval; depends on TASK-0076, TASK-0070/0071 and reviewer agreement. |
+| TASK-0078 | Documentation | High | Planned | R2: map nico-auth:S-0008 and nico-php-hardening:S-0008 into the integrated log, preserving both narratives and references; no automatic renumbering or handbook overwrite. |
 
 ## Lifecycle and Cleanup
 

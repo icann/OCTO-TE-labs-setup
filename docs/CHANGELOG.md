@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-12-17
+**Last Updated:** 2026-12-18
 
 ---
 
@@ -15,6 +15,29 @@ Routine wording, spelling, or formatting changes do not normally require an entr
 ---
 
 # Version History
+
+## 2026-12-18 - DOC-CONV-1 v2 Branch Consolidation Plan
+
+This unapplied preparation supersedes v1's incorrect clean-identity prerequisite.
+The separately captured Foundation 1B candidate has three modified sources and
+one untracked installer. Preserve all four outside the documentation commit,
+record their unaccepted status and the reproduced isolated AWK parser failure,
+and keep the agreed hardening-first integration order. No runtime fix is included.
+
+**Status:** In Review; maintainer-confirmed direction, not merge/runtime approval.
+
+Prepared one canonical R0-R6 roadmap path, with identical proposed bytes for the
+two specialist branches. Linked current planning and task ownership, protected the
+earlier `nico` promotion's review scope and kept TASK-0071 open before code pushes.
+Recorded the completed pinned tree comparison and prior documentation publication
+without claiming secret, merge, S3 or runtime acceptance. Corrected the identity
+manifest TODO and required branch-qualified S-0008 history before integration.
+No source, test, workflow, ADR or historical entry is rewritten by this batch.
+
+This entry describes the prepared content. Its application and publication must
+be confirmed by the operator's results; no push is inferred from this file.
+
+---
 
 ## 2026-12-17 - DOC-DS-3 Project Capture and Publication Boundary
 

@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-12-17
+**Last Updated:** 2026-12-18
 
 ---
 
@@ -54,6 +54,18 @@ Detailed principles are in [`architecture/ENGINEERING-PRINCIPLES.md`](architectu
 
 ---
 
+# Development Convergence - Confirmed Direction
+
+The [branch consolidation roadmap](development/branch-consolidation-roadmap.md)
+sets the agreed route: complete `nico-php-hardening`, refresh `nico-auth` from the
+chosen `nico` baseline, integrate hardening, finish identity/reporting, and return
+the accepted combined result to `nico`. `main` remains the institutional upstream.
+The earlier `nico`-to-`main` promotion is maintainer-reported as awaiting approval;
+this documentation alignment does not add work to either of those branches.
+Implementation, validation, source publication and live activation are separate.
+
+---
+
 # Recommended Reading Paths
 
 ## New maintainer
@@ -99,7 +111,8 @@ Detailed principles are in [`architecture/ENGINEERING-PRINCIPLES.md`](architectu
 The [project audit and publication boundary](development/project-audit-publication-2026-12-17.md)
 compares the full captured worktree with its recorded HEAD object inventory,
 records observed public branch identifiers, and identifies the remaining
-cross-branch comparison limit. It includes the root README and the captured
+earlier cross-branch comparison limit. The later pinned comparison and confirmed
+convergence are recorded in the [consolidation roadmap](development/branch-consolidation-roadmap.md). It includes the root README and the captured
 push-to-S3 workflow. This is a static review, not runtime acceptance or a release.
 
 ---

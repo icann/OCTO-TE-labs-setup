@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-12-17
+**Last Updated:** 2026-12-18
 
 ---
 
@@ -21,10 +21,11 @@ These documents describe activity and intent. Durable technical lessons belong i
 | [`engineering-log.md`](engineering-log.md) | Chronological record of completed and active engineering sessions |
 | [`engineering-backlog.md`](engineering-backlog.md) | Master list of epics, bugs, debt, improvements, features, and documentation work |
 | [`roadmap.md`](roadmap.md) | Strategic sequence and milestone outcomes |
+| [`branch-consolidation-roadmap.md`](branch-consolidation-roadmap.md) | One agreed R0-R6 sequence, branch ownership, dependencies and acceptance gates |
 | [`todo.md`](todo.md) | Short-lived immediate tasks and checks |
 | [`ideas.md`](ideas.md) | Uncommitted ideas that may later become backlog items or designs |
 | [`project-audit-publication-2026-12-17.md`](project-audit-publication-2026-12-17.md) | Full worktree capture review, public-ref provenance and docs-only publication boundary |
-| [`platform-portability-plan.md`]| [`platform-portability-plan.md`](platform-portability-plan.md) | P0/P1 progress reconciled; original live-DS condition and P2/P3 remain open |
+| [`platform-portability-plan.md`](platform-portability-plan.md) | P0/P1 progress reconciled; original live-DS condition and P2/P3 remain open |
 | [`platform-hardening-checkpoint-p1.md`](platform-hardening-checkpoint-p1.md) | Committed PHP/P1 predecessor, runtime evidence, DOC-DS-1 closure and adjacent handoff limits |
 | [`ds-hardening-checkpoint-ds1b4.md`](ds-hardening-checkpoint-ds1b4.md) | Current DS entry point through DS-1B.4: candidate, evidence, runtime gates and repository boundary |
 | [`ds-portal-boundary-ds1a.md`](ds-portal-boundary-ds1a.md) | Historical DS-1A request-boundary review; transport superseded in source by DS-1B.3 |
@@ -63,25 +64,16 @@ The section documents themselves remain In Review until the engineering process 
 
 # Current Sequence
 
-The current sequence is:
+The immediate convergence is governed by the
+[branch consolidation roadmap](branch-consolidation-roadmap.md): finish hardening,
+refresh identity from the chosen `nico` baseline, integrate hardening, finish and
+validate identity/reporting, consolidate into `nico`, then retire temporary lines
+without losing code or evidence. Institutional promotion to `main` is separately
+reviewed. Do not extend the pending baseline promotion without reviewer agreement.
 
-1. deployment and security hardening;
-2. higher-scale recovery and measurement;
-3. routing/RPKI recovery;
-4. capability-driven platform evolution.
-
-The August/September baseline reconciliation is historical. The current DS work
-on `nico-php-hardening` has implemented candidate building blocks through
-DS-1B.4 and completed their planned offline/detached checks. It has not migrated
-the live DS path. Read the DS checkpoint before acting on older pending-test
-statements. DOC-DS-1 local application is complete under `TASK-0060`; technical
-document approval remains separate under `TASK-0026`. The PHP/P1 checkpoint
-records the preceding committed work; durable enqueue/admission design is the
-next DS step. DOC-DS-2 local application is also confirmed by the operator.
-The project audit adds source/publication constraints; it does not claim that
-other branches have been fully compared or that the candidate is deployable.
-
-See [`roadmap.md`](roadmap.md) and [`engineering-backlog.md`](engineering-backlog.md) for details.
+After convergence, resume the existing M3 scalability, M4 routing/RPKI and M5
+capability-driven roadmap. These are not silently prerequisites for finishing R1.
+TASK-0026 document approval remains separate from successful code or CLI tests.
 
 ---
 

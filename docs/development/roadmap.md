@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-12-17
+**Last Updated:** 2026-12-18
 
 ---
 
@@ -35,6 +35,28 @@ M5 Capability-driven platform evolution    Planned
 ```
 
 The order reflects the agreement reached after the August 2026 DNS, lifecycle, and scalability investigations. A production-blocking issue can be addressed earlier when necessary.
+
+---
+
+# Active M2 Convergence
+
+The [branch consolidation roadmap](branch-consolidation-roadmap.md) is the
+canonical execution sequence for the active hardening and identity work:
+R0 publication boundary; R1 complete hardening; R2 refresh `nico-auth` from `nico`
+and integrate accepted hardening; R3 finish identity and associated reporting;
+R4 consolidate into `nico`; R5 retire temporary development lines; R6 separately
+promote the reviewed consolidated release to `main`.
+
+The maintainer confirmed `nico` as the development base, not another temporary
+feature branch. The older pending `nico`-to-`main` approval is a separate delivery.
+No merge is requested by this plan; the current hardening worktree retains thirteen
+local runtime/test paths. The detailed R1/R3 gates prevent premature completion,
+while M3/M4/M5 remain subsequent work rather than an unlimited hardening scope.
+
+Identity also retains four local Foundation 1B source changes, including an
+unpublished installer. They remain preserved and unaccepted; see the local
+candidate evidence in the canonical roadmap. DOC-CONV-1 v2 is documentation
+only and does not require either candidate worktree to be clean.
 
 ---
 

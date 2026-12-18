@@ -2,7 +2,7 @@
 
 **Status:** In Review
 
-**Last Updated:** 2026-12-17
+**Last Updated:** 2026-12-18
 
 ---
 
@@ -572,6 +572,50 @@ is TASK-0062. Publication of Markdown is not approval of unfinished functionalit
 
 ---
 
+# Entry S-0011 - Confirmed Branch Consolidation Direction
+
+**Record date:** 2026-12-18 (America/Montevideo)
+
+**Status:** In Progress - documentary alignment prepared; publication requires operator evidence.
+
+The maintainer confirmed `nico` as the development baseline and consolidation
+target, `nico-auth` as temporary unified-identity work, and `nico-php-hardening`
+as temporary hardening initiated after the PHP security issue. A previously
+submitted `nico`-to-`main` promotion awaits another project member's approval,
+according to the maintainer; its current PR status/rules were not independently
+reverified in this entry. The baseline promotion and future consolidated release
+must remain separate deliveries unless reviewers explicitly agree otherwise.
+
+The [canonical roadmap](branch-consolidation-roadmap.md) fixes R0-R6: publication
+boundary; complete hardening; refresh identity from nico and integrate hardening;
+complete identity/reporting; consolidate into nico; safely retire temporary lines;
+separately approve institutional promotion. It does not execute any of those gates.
+
+The public snapshot at 2026-12-17 21:02:12 -03:00 verifies the four listed trees
+and the documentation-only `fee5c49...` commit (25 Markdown changes, zero runtime
+paths). Thirteen hardening source/test files remain local. TASK-0072's captured
+comparison and TASK-0073's prior publication are complete, not runtime or merge
+acceptance. The empty captured Actions result is not direct proof of unchanged S3.
+
+Use `nico-auth:S-0008` and `nico-php-hardening:S-0008` until R2 explicitly maps
+both histories. No earlier log entry is edited to erase its original pending-work
+statements. The identity version manifest already exists publicly. A separate
+local capture on 2026-12-18 identifies Foundation 1B implementation in four
+uncommitted files, including `scripts/identity/install-software.sh`. Its presence
+is now documented without declaring acceptance. The isolated bootstrap-DNS AWK
+program still fails on synthetic input with the reviewed `awk`; the complete
+installer was not executed. DOC-CONV-1 v2 preserves that candidate byte-for-byte,
+without staging it or fixing its runtime logic. No ADR is renumbered or allocated
+here. The previous attempt stopped at the identity preflight before applying or
+publishing this alignment on either branch.
+
+Record this branch-specific documentation commit and push results externally.
+Do not create another checkpoint-only batch to claim this planned push happened.
+The next functional activity is local hardening TASK-0062; TASK-0071 precedes
+substantive code publication. No suite or runtime acceptance was repeated.
+
+---
+
 # Engineering Log Index
 
 | Entry | Date | Summary | Status |
@@ -586,6 +630,7 @@ is TASK-0062. Publication of Markdown is not approval of unfinished functionalit
 | S-0008 | 2026-12-17 (record date) | DS candidate through DS-1B.4; offline/detached checks, runtime gates open | In Progress |
 | S-0009 | 2026-12-17 (record date) | PHP/P1 retrospective and confirmed DOC-DS-1 local application; runtime gates separate | Completed |
 | S-0010 | 2026-12-17 (record date) | Full capture audit, DOC-DS-2 result and scoped documentary publication preparation | In Progress |
+| S-0011 | 2026-12-18 (record date) | Confirmed R0-R6 convergence, pinned comparison closure and branch-scoped log policy | In Progress |
 
 ---
 
@@ -593,4 +638,4 @@ is TASK-0062. Publication of Markdown is not approval of unfinished functionalit
 
 **Current Status:** In Review
 
-**Next Review:** After DOC-DS-3 application and documentary publication evidence, then enqueue/admission design; retain TASK-0026 baseline approval separately.
+**Next Review:** At the next R1/R2 evidence change; retain publication results outside the worktree and historical entries intact.
